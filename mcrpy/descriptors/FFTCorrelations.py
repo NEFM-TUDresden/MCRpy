@@ -35,7 +35,11 @@ class FFTCorrelations(PhaseDescriptor):
     is_differentiable = True
 
     @staticmethod
-    def make_singlephase_descriptor(desired_shape_2d=(64, 64), limit_to: int = None, **kwargs) -> callable:
+    def make_singlephase_descriptor(
+        desired_shape_2d=(64, 64), limit_to: int = None, periodic: bool = True, **kwargs
+    ) -> callable:
+        if not periodic:
+            return FFTCorrelations.make_nonperiodic_descriptor(desired_shape_2d, limit_to)
         mask = np.zeros(desired_shape_2d)
         i_center = desired_shape_2d[0] // 2
         j_center = desired_shape_2d[1] // 2
@@ -57,6 +61,27 @@ class FFTCorrelations(PhaseDescriptor):
             selected_components = tf.reshape(tf.boolean_mask(real_coefficients_real, mask), descriptor_shape)
 
             return selected_components
+
+        return compute_descriptor
+
+    @staticmethod
+    def make_nonperiodic_descriptor(desired_shape_2d, limit_to: int) -> callable:
+        """Same layout as the periodic descriptor, for a map that is not periodic: no pixel pair
+        wraps around the edge. The field is zero-padded by limit_to and each lag r is divided by its number of
+        pixel pairs (H - |r_i|)(W - |r_j|) instead of H W."""
+        H, W = desired_shape_2d
+        L = limit_to
+        lags = np.arange(-L + 1, L)
+        index = tf.constant([[i % (H + L), j % (W + L)] for i in lags for j in lags], dtype=tf.int32)
+        counts = tf.constant(np.outer(H - np.abs(lags), W - np.abs(lags)), dtype=tf.float64)
+        descriptor_shape = (2 * L - 1,) * 2
+
+        @tf.function
+        def compute_descriptor(microstructure: tf.Tensor) -> tf.Tensor:
+            microstructure = tf.pad(tf.reshape(tf.cast(microstructure, tf.float64), desired_shape_2d), [[0, L], [0, L]])
+            ms_fourier = tf.signal.fft2d(tf.cast(microstructure, tf.complex128))
+            sums = tf.math.real(tf.signal.ifft2d(ms_fourier * tf.math.conj(ms_fourier)))
+            return tf.reshape(tf.gather_nd(sums, index), descriptor_shape) / counts
 
         return compute_descriptor
 

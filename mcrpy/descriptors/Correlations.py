@@ -159,6 +159,8 @@ class Correlations(PhaseDescriptor):
             img_tiled = tile_img(mg_input) if periodic else mg_input
             img_convolved = tf.nn.conv2d(img_tiled, filters=filters, strides=[1, 1, 1, 1], padding="VALID")
             img_convolved_fixed = fix_ensemble_shift(img_convolved)
+            if not periodic:
+                img_convolved_fixed = img_convolved_fixed[:, :, : -(W_conv + 1), :]
             img_thresholded = tf.nn.sigmoid((img_convolved_fixed - l_threshold_value) * threshold_steepness) * a + b
             mg_gram = l_gram_function(img_thresholded)
             return mg_gram
