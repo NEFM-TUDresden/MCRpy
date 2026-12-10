@@ -5,7 +5,6 @@ import numpy as np
 import tensorflow as tf
 
 from mcrpy.orientation import Axis, Orientation, Quaternion, Rodrigues, Matrix, Euler
-from mcrpy.orientation.test_orientation import _generate_axis_testdata
 from mcrpy.src.translation import translate_2D
 
 
@@ -867,6 +866,8 @@ symmetries = {"cubic": Cubic, "hexagonal": Hexagonal}
 
 
 def test_project_to_standard_triangle():
+    from mcrpy.orientation.test_orientation import _generate_axis_testdata
+
     shape = [100, 100]
     ori_axis = _generate_axis_testdata(shape)
     oris_sst = Cubic.project_to_standard_triangle(ori_axis)
@@ -880,6 +881,8 @@ def test_project_specific_to_fz():
 
 
 def test_project_to_fz():
+    from mcrpy.orientation.test_orientation import _generate_axis_testdata
+
     ori = _generate_axis_testdata([100, 100]).astype(Quaternion)
     assert not Cubic.all_in_fz(ori)
     ori = Cubic.project_to_fz(ori)
@@ -887,6 +890,8 @@ def test_project_to_fz():
 
 
 def test_project_to_fz_profile():
+    from mcrpy.orientation.test_orientation import _generate_axis_testdata
+
     ori_og = _generate_axis_testdata([100, 100, 100]).astype(Quaternion)
     assert not Cubic.all_in_fz(ori_og)
 
