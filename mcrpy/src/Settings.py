@@ -18,7 +18,7 @@ limitations under the License.
 
 from dataclasses import dataclass, field
 import logging
-from typing import Any, List
+from typing import Any, List, Tuple, Union
 
 
 @dataclass
@@ -47,6 +47,13 @@ class DescriptorSettings:
     periodic: bool = True
     gram_weights_filename: str = "vgg19_normalized.pkl"
     symmetry: Any = None
+    twopoint_include_constant: bool = True  # OrientationTwoPointCorrelations: also the ODF coefficients
+    variogram_order: float = 1.0  # OrientationTwoPointVariogram: a in 0.5 <|dZ|^a>, 1 = madogram, 2 = semivariogram
+    variation_moments: Tuple[float, ...] = (0.25, 0.5, 1.0, 2.0, 4.0)  # OrientationVariationMoments: p in <|dZ|^p>
+    variation_moments_epsilon: float = 1e-3  # OrientationVariationMoments: smoothing of |dZ|^p at 0
+    # OrientationDisorientationDistribution: thresholds in degrees, sigmoid width / threshold
+    disorientation_thresholds: Tuple[float, ...] = (0.5, 1.0, 2.0, 3.0, 5.0, 10.0, 15.0, 30.0, 45.0)
+    disorientation_softness: Union[float, Tuple[float, ...]] = 0.25
 
     def __post_init__(self):
         if "GramMatrices" in self.descriptor_types or "OrientationGramMatrices" in self.descriptor_types:

@@ -12,7 +12,7 @@ from helpers import build_dmcr, relative_error, voronoi, voronoi_quaternions
 SHAPE_2D, SHAPE_3D = (32, 32), (16, 16, 16)
 QUATERNIONS = voronoi_quaternions(SHAPE_2D)
 PHASES = voronoi(SHAPE_2D) % 2
-ORIENTATION_DESCRIPTORS = ["OrientationThreePointVariogram", "OrientationVariation"]
+ORIENTATION_DESCRIPTORS = ["OrientationThreePointVariogram", "OrientationVariationMoments"]
 PHASE_DESCRIPTORS = ["Correlations", "Variation"]
 
 
@@ -70,7 +70,9 @@ class TestJitCompile(LossTestCase):
 
     def test_inline_is_reset(self):
         """Functions decorated after a jit_compile set-up are tf.functions again."""
-        self.assertTrue(build_dmcr(QUATERNIONS, ["OrientationVariation"], SHAPE_2D, jit_compile=True).jit_compile)
+        self.assertTrue(
+            build_dmcr(QUATERNIONS, ["OrientationVariationMoments"], SHAPE_2D, jit_compile=True).jit_compile
+        )
         self.assertIsInstance(functions.function(lambda x: x), type(tf.function(lambda x: x)))
 
 

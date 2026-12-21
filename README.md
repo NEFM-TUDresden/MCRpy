@@ -317,7 +317,7 @@ Different orientation representations (Euler, Rodrigues, Quaternion, ...) and a 
 
 ```bash
 mcrpy_match --microstructure_filename example_microstructures/ebsd_128x128_Cubic_UnnormalizedQuaternion.npy \
-                --descriptor_types OrientationVariation OrientationThreePointVariogram --limit_to 4 \
+                --descriptor_types OrientationVariationMoments OrientationThreePointVariogram --limit_to 4 \
                 --ori_repr UnnormalizedQuaternion --symmetry cubic
 ```
 
