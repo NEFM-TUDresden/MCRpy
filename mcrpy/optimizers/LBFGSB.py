@@ -34,6 +34,7 @@ class LBFGSB(SPOptimizer):
         callback: callable = None,
         desired_shape_extended: tuple = None,
         use_orientations: bool = False,
+        lbfgs_bounds: bool = True,
         **kwargs,
     ):
 
@@ -43,6 +44,8 @@ class LBFGSB(SPOptimizer):
         self.bounds = np.zeros(bounds_shape)
         self.bounds[:, 0] = -1 if use_orientations else 0
         self.bounds[:, 1] = 1
+        if not lbfgs_bounds:
+            self.bounds = None
 
 
 def register() -> None:

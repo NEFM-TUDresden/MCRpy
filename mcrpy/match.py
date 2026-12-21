@@ -240,6 +240,13 @@ def cli_main():
     parser.add_argument(
         "--acceptance_distribution", type=str, help="Acceptance distribution for YT", default="zero_tolerance"
     )
+    parser.add_argument(
+        "--no_lbfgs_bounds",
+        dest="lbfgs_bounds",
+        action="store_false",
+        help="LBFGSB without the bounds [-1, 1] for orientations and [0, 1] for phases.",
+    )
+    parser.set_defaults(lbfgs_bounds=True)
     parser.add_argument("--max_iter", type=int, help="Maximum number of iterations.", default=500)
     parser.add_argument("--ori_repr", type=str, help="Orientation representation.", default="Rodrigues")
     parser.add_argument(

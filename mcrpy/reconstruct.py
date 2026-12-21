@@ -297,6 +297,13 @@ def cli_main():
         "--acceptance_distribution", type=str, help="Acceptance distribution for YT", default="zero_tolerance"
     )
     parser.add_argument(
+        "--no_lbfgs_bounds",
+        dest="lbfgs_bounds",
+        action="store_false",
+        help="LBFGSB without the bounds [-1, 1] for orientations and [0, 1] for phases.",
+    )
+    parser.set_defaults(lbfgs_bounds=True)
+    parser.add_argument(
         "--symmetry",
         type=str,
         help="Crystal symmetry if orientations are considered: cubic, hexagonal or tetragonal. Default is None.",

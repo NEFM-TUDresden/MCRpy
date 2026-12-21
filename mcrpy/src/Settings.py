@@ -73,6 +73,7 @@ class OptimizerSettings:
     cooldown_factor: float = 0.9
     mutation_rule: str = "relaxed_neighbor"
     acceptance_distribution: str = "zero_tolerance"
+    lbfgs_bounds: bool = True  # LBFGSB: bounds [-1, 1] for orientations, [0, 1] for phases
 
 
 @dataclass
