@@ -1,5 +1,6 @@
-"""Whole reconstructions: fundamental zone, seed, multigrid levels and the stored convergence data."""
+"""Whole reconstructions: fundamental zone, seed, multigrid levels, the stored convergence data and early stopping."""
 
+import logging
 import tempfile
 import unittest
 from unittest import mock
@@ -7,6 +8,7 @@ from unittest import mock
 import numpy as np
 
 import mcrpy
+from mcrpy.optimizers.SPOptimizer import SPOptimizer
 from mcrpy.src.DMCR import DMCR
 from mcrpy.src.Symmetry import Cubic
 
@@ -144,6 +146,56 @@ class TestConvergenceData(unittest.TestCase):
         components = data["component_data"]
         full, _ = reconstruct(*args, component_data_steps=1, **{**settings, "greedy": False})
         np.testing.assert_allclose(components[0, 3:], full["component_data"][0, 3:], rtol=1e-9)
+
+
+def level_lengths(data) -> list:
+    """Evaluations of each multigrid level: n_iter starts again on each level, the last entry is the result."""
+    iters = [n for n, _ in data["line_data"][:-1]]
+    starts = [i for i, n in enumerate(iters) if i == 0 or n <= iters[i - 1]]
+    return [end - start for start, end in zip(starts, starts[1:] + [len(iters)])]
+
+
+class TestEarlyStopping(unittest.TestCase):
+    def test_rule(self):
+        """The level ends at the first evaluation at which the best loss improved by less than stop_rtol of its value
+        over the last stop_window evaluations."""
+        settings = dict(max_iter=200, optimizer_type="LBFGSGPU", stop_window=10, stop_rtol=0.3, seed=0)
+        data, _ = reconstruct(PHASES, ["Correlations"], **settings)
+        best = np.minimum.accumulate(losses(data)[:-1])
+        stop = next(i for i in range(10, len(best)) if best[i - 10] - best[i] < 0.3 * best[i])
+        self.assertEqual(len(best), stop + 1)
+        self.assertLess(len(best), 200)
+
+    def lengths(self, optimizer_type, **settings) -> list:
+        """Evaluations of each level with a stop_rtol so large that every level stops at evaluation stop_window."""
+        settings = dict(max_iter=40, optimizer_type=optimizer_type, stop_window=5, stop_rtol=1e3, **settings)
+        return level_lengths(reconstruct(PHASES, ["Correlations"], **settings)[0])
+
+    def test_lbfgsgpu(self):
+        self.assertEqual(self.lengths("LBFGSGPU", use_multigrid_reconstruction=True), [6, 6, 6])
+
+    def test_adam(self):
+        self.assertEqual(self.lengths("Adam"), [6])
+
+    def test_simulated_annealing(self):
+        self.assertEqual(self.lengths("SimulatedAnnealing"), [7])  # its first callback comes after one step
+
+    def test_lbfgsb(self):
+        (length,) = self.lengths("LBFGSB")
+        self.assertTrue(6 <= length < 20, length)  # SciPy ends the current iteration first
+
+    def test_default_lbfgsb(self):
+        """Without early stopping, the SciPy callback changes nothing."""
+        settings = dict(max_iter=30, optimizer_type="LBFGSB", seed=0)
+        data, _ = reconstruct(PHASES, ["Correlations"], **settings)
+        with mock.patch.object(SPOptimizer, "stop_at_max_iter", lambda *_: None):
+            unchanged, _ = reconstruct(PHASES, ["Correlations"], **settings)
+        np.testing.assert_array_equal(losses(data), losses(unchanged))
+
+    def test_tnc(self):
+        with mock.patch.object(logging, "warning") as warning:  # mcrpy replaces the handlers of the root logger
+            reconstruct(PHASES, ["Correlations"], max_iter=10, optimizer_type="TNC", stop_window=5)
+        warning.assert_any_call("TNC cannot stop early, it runs max_iter evaluations")
 
 
 if __name__ == "__main__":

@@ -85,6 +85,8 @@ class DMCR:
         upsampling: str = "linear",
         keep_raw_data: bool = True,
         component_data_steps: int = None,
+        stop_window: int = None,
+        stop_rtol: float = 0.01,
         **kwargs,
     ):
         """Initializer for differentiable microstructure characterisation and reconstruction (DMCR).
@@ -146,6 +148,10 @@ class DMCR:
         self.upsampling = upsampling
         self.keep_raw_data = keep_raw_data
         self.component_data_steps = component_data_steps
+        self.stop_window = stop_window
+        self.stop_rtol = stop_rtol
+        if stop_window is not None and optimizer_type == "TNC":
+            logging.warning("TNC cannot stop early, it runs max_iter evaluations")
         if seed is not None:
             random.seed(seed)
             np.random.seed(seed)
@@ -333,6 +339,8 @@ class DMCR:
         self.convergence_data["line_data"].append((n_iter, l))
         if self.component_data_steps is not None and (n_iter % self.component_data_steps == 0 or force_save):
             self._append_component_data(n_iter, l, ms)
+        if self.stop_window is not None and not force_save:
+            self._stop_if_stagnating(n_iter, l)
 
         if n_iter % self.convergence_data_steps == 0 or force_save:
             n_digits = len(str(self.max_iter))
@@ -364,6 +372,16 @@ class DMCR:
         terms = [float(term[0] if self.is_gradient_based else term) for term in terms]
         self.convergence_data["component_data"].append((self.mg_level, n_iter, float(l), *terms))
 
+    def _stop_if_stagnating(self, n_iter, l):
+        """End the level once the best loss improved by less than stop_rtol (relative) over stop_window evaluations."""
+        best = min(float(l), self._best_losses[-1]) if self._best_losses else float(l)
+        self._best_losses.append(best)
+        if len(self._best_losses) <= self.stop_window or self.opt.max_iter <= n_iter + 1:
+            return
+        if self._best_losses[-1 - self.stop_window] - best < self.stop_rtol * best:
+            logging.info(f"early stopping: level {self.mg_level} at iteration {n_iter}")
+            self.opt.max_iter = n_iter + 1  # the optimizer ends after this evaluation
+
     @log.log_this
     @profile.maybe_profile("logdir")
     def reconstruct(self, desired_descriptor, desired_shape):
@@ -390,6 +408,7 @@ class DMCR:
             self.setup_optimization(desired_shape, mg_levels, previous_solution, mg_level)
 
             last_iter = None
+            self._best_losses = []  # of this level, for stop_window
             try:
                 print("start optimization")
                 last_iter = self.opt.optimize(self.ms)

@@ -409,6 +409,19 @@ def cli_main():
         help="Each x steps store the term of each descriptor in the loss. Default is None: never.",
         default=None,
     )
+    parser.add_argument(
+        "--stop_window",
+        type=int,
+        help="Early stopping: end a multigrid level once the best loss improved by less than stop_rtol over this many "
+        "evaluations. max_iter stays the upper limit. Not for TNC. Default is None: off.",
+        default=None,
+    )
+    parser.add_argument(
+        "--stop_rtol",
+        type=float,
+        help="Early stopping: improvement of the best loss over stop_window, relative to its value.",
+        default=0.01,
+    )
     args = parser.parse_args()
     main(args)
 

@@ -63,6 +63,7 @@ class SPOptimizer(Optimizer):
         self.ms = ms
         self.opt_var = [self.ms.x]
         initial_solution = self.ms.x.numpy().astype(np.float64).flatten()
+        self.max_iter_at_start = self.max_iter
         resdd = sopt.minimize(
             fun=self.step,
             x0=initial_solution,
@@ -71,5 +72,11 @@ class SPOptimizer(Optimizer):
             method=self.optimizer_method,
             bounds=self.bounds,
             options=sp_options,
+            callback=None if self.optimizer_method == "TNC" else self.stop_at_max_iter,
         )
         return self.n_iter
+
+    def stop_at_max_iter(self, intermediate_result):
+        """After each iteration: end if max_iter was lowered during the run (early stopping, SciPy 1.11 or newer)."""
+        if self.max_iter < self.max_iter_at_start and self.n_iter >= self.max_iter:
+            raise StopIteration

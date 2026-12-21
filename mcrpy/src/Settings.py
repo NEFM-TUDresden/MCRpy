@@ -112,6 +112,8 @@ class ReconstructionSettings(CommonSettings, OptimizerSettings, LossSettings, De
     upsampling: str = "linear"  # multigrid: interpolation to the next level, "linear" or "nearest"
     keep_raw_data: bool = True  # store the microstructure every convergence_data_steps, not only the result
     component_data_steps: int = None  # store the term of each descriptor in the loss every x steps
+    stop_window: int = None  # end a level once the best loss improved by < stop_rtol over this many steps, None: off
+    stop_rtol: float = 0.01  # early stopping: relative improvement of the best loss, see stop_window
 
 
 @dataclass
