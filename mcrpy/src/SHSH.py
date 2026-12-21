@@ -1,10 +1,12 @@
 from copy import deepcopy
+import functools
+import itertools
 from typing import List, Tuple
 
 import tensorflow as tf
 import numpy as np
 
-from mcrpy.orientation import Orientation, Hypersphere
+from mcrpy.orientation import Orientation, Hypersphere, UnnormalizedQuaternion
 from mcrpy.src.Symmetry import Symmetry
 
 from mcrpy.src.legendre_derivatives import legendre_derivative
@@ -16,9 +18,77 @@ ONE = tf.constant(1.0, dtype=tf.float64)
 EPS = 1e-9
 
 
+@functools.lru_cache(maxsize=None)
+def shsh_polynomials(symmetry: Symmetry, n_functions: int, n_fit: int = 2000, tolerance: float = 1e-10):
+    """An SHSH of order n is a homogeneous polynomial of degree n in the unit quaternion. Return, for each order among
+    the first n_functions SHSH, the exponents (M, 4) of the monomials and the coefficients (M, n_functions). The
+    coefficients are fitted to z_symm and checked on independent samples."""
+    indices = list(symmetry.expansion_table)[:n_functions]
+    assert len(indices) == n_functions
+    rng = np.random.default_rng(0)
+    q_fit, q_check = (q / np.linalg.norm(q, axis=-1, keepdims=True) for q in rng.normal(size=(2, n_fit, 4)))
+
+    def monomials(q, exponents):
+        return np.prod(q[:, None, :] ** exponents[None], axis=-1)
+
+    polynomials = []
+    for order in sorted({n for n, _ in indices}):
+        exponents = np.array([e for e in itertools.product(range(order + 1), repeat=4) if sum(e) == order])
+        coefficients = np.zeros((len(exponents), n_functions))
+        for i_function, index in enumerate(indices):
+            if index[0] != order:
+                continue
+            z_fit, z_check = (
+                z_symm(UnnormalizedQuaternion(tf.constant(q)), symmetry, *index).numpy().reshape(-1)
+                for q in (q_fit, q_check)
+            )
+            coefficients[:, i_function] = np.linalg.lstsq(monomials(q_fit, exponents), z_fit, rcond=None)[0]
+            error = np.abs(monomials(q_check, exponents) @ coefficients[:, i_function] - z_check).max()
+            if error > tolerance:
+                raise ValueError(f"SHSH {index} is not a polynomial of degree {order}, fit error {error:.1e}")
+        polynomials.append((order, exponents, coefficients))
+    return polynomials
+
+
 def make_shsh_encoding(
     symmetry: Symmetry, orientation_representation_dimension: int, desired_shape_2d: Tuple[int]
 ) -> callable:
+    """Encode orientations as their first orientation_representation_dimension SHSH, evaluated as polynomials in the
+    quaternion. Same values as make_angle_shsh_encoding, but faster and without its singular gradients at the poles."""
+    shape = [1] + [*desired_shape_2d] + [orientation_representation_dimension]
+    # one-hot matrices (order + 1, M) select q_i ** e_i for each monomial
+    polynomials = [
+        (
+            order,
+            [tf.constant(np.eye(order + 1)[:, exponents[:, i]], dtype=tf.float64) for i in range(4)],
+            tf.constant(coefficients, dtype=tf.float64),
+        )
+        for order, exponents, coefficients in shsh_polynomials(symmetry, orientation_representation_dimension)
+    ]
+
+    @tf.function
+    def shsh_encoding(x: Orientation) -> tf.Tensor:
+        q = tf.reshape(x.astype(UnnormalizedQuaternion).x, [-1, 4])
+        q = q * tf.math.rsqrt(tf.reduce_sum(tf.square(q), axis=-1, keepdims=True))
+        s = 0.0
+        for order, selections, coefficients in polynomials:
+            powers = [tf.ones_like(q)]
+            for _ in range(order):
+                powers.append(powers[-1] * q)
+            powers = tf.stack(powers, axis=1)  # (N, order + 1, 4)
+            monomials = 1.0
+            for i in range(4):
+                monomials = monomials * tf.linalg.matmul(powers[:, :, i], selections[i])  # (N, M)
+            s = s + tf.linalg.matmul(monomials, coefficients)
+        return tf.reshape(s, shape)
+
+    return shsh_encoding
+
+
+def make_angle_shsh_encoding(
+    symmetry: Symmetry, orientation_representation_dimension: int, desired_shape_2d: Tuple[int]
+) -> callable:
+    """Reference implementation for make_shsh_encoding via hyperspherical angles."""
     z_l = []
     for i_function, (n, lam) in enumerate(symmetry.expansion_table):
         if i_function >= orientation_representation_dimension:
