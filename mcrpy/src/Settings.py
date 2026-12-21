@@ -105,6 +105,7 @@ class ReconstructionSettings(CommonSettings, OptimizerSettings, LossSettings, De
     profile: bool = False
     jit_compile: bool = False  # compile loss and gradient with XLA
     slice_batch_pixels: int = 1 * 128 * 128  # 3D: max. pixels evaluated at once, n*h*w for n slices of h x w
+    seed: int = None  # of all random numbers, None: different in every run
 
 
 @dataclass

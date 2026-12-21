@@ -22,6 +22,7 @@ import contextlib
 import logging
 import copy
 import os
+import random
 import sys
 import time
 from typing import List
@@ -78,6 +79,7 @@ class DMCR:
         full_3d: bool = False,
         jit_compile: bool = False,
         slice_batch_pixels: int = 1 * 128 * 128,
+        seed: int = None,
         **kwargs,
     ):
         """Initializer for differentiable microstructure characterisation and reconstruction (DMCR).
@@ -134,6 +136,10 @@ class DMCR:
         self.initial_microstructure = initial_microstructure
         self.minimal_resolution = minimal_resolution if minimal_resolution is not None else limit_to
         self.slice_batch_pixels = slice_batch_pixels
+        if seed is not None:
+            random.seed(seed)
+            np.random.seed(seed)
+            tf.random.set_seed(seed)
         tf.keras.backend.set_floatx("float64")
         self.kwargs = kwargs
         self.convergence_data = {"raw_data": [], "line_data": [], "scatter_data": []}

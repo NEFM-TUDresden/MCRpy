@@ -363,6 +363,9 @@ def cli_main():
         "Increase it if your hardware allows, lower it to save memory.",
         default=1 * 128 * 128,
     )
+    parser.add_argument(
+        "--seed", type=int, help="Seed of all random numbers. Default is None: different in every run.", default=None
+    )
     args = parser.parse_args()
     main(args)
 
