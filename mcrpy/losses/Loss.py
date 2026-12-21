@@ -25,6 +25,7 @@ from typing import List, Tuple
 import numpy as np
 import tensorflow as tf
 
+from mcrpy.src import functions
 from mcrpy.src import loss_factory
 
 
@@ -79,7 +80,7 @@ class Loss(ABC):
                 dtype=tf.int32,
             )
 
-            @tf.function
+            @functions.function
             def draw_kept_components() -> tf.Tensor:
                 component_mask = tf.cast(
                     tf.random.categorical(tf.math.log([[dropout_rate, 1 - dropout_rate]]), num_samples, seed=1),
@@ -94,7 +95,7 @@ class Loss(ABC):
 
         if tvd is not None and tvd > 0:
 
-            @tf.function
+            @functions.function
             def tvd_term(x):
                 return tf.image.total_variation(x)
 
@@ -117,7 +118,7 @@ class Loss(ABC):
 
         norm = cls.define_norm()
 
-        @tf.function
+        @functions.function
         def compute_energy(x):
             flattened_difference_list = []
             encodings = {}
@@ -196,30 +197,30 @@ class Loss(ABC):
                 energy = norm(difference_mb)
                 return energy
 
-        @tf.function
+        @functions.function
         def uncertainty(x):
             penalty_uncertainty = tf.math.reduce_mean(tf.nn.relu(0.25 - tf.math.square(x - 0.5)), axis=None)
             return penalty_uncertainty
 
-        @tf.function
+        @functions.function
         def phase_sum(x):
             penalty_phase_sum = tf.math.reduce_mean(tf.math.square(tf.math.reduce_sum(x, axis=-1) - 1), axis=None)
             return penalty_phase_sum
 
-        @tf.function
+        @functions.function
         def compute_oor_penalty(x):
             out_of_range = tf.math.square(tf.nn.relu(x - 1) + tf.nn.relu(0 - x))
             penalty_oor = tf.math.reduce_mean(out_of_range)
             return penalty_oor
 
-        @tf.function
+        @functions.function
         def compute_oor_penalty_quat(x):
             magnitudes = tf.reduce_sum(tf.math.square(x.x), axis=-1)
             deviations = magnitudes - 1.0
             penalty_oor = tf.math.reduce_mean(tf.math.square(deviations))
             return penalty_oor
 
-        @tf.function
+        @functions.function
         def compute_loss(x):
             energy = compute_energy(x)
             standard_loss = energy

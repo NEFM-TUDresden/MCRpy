@@ -25,6 +25,7 @@ from typing import Tuple
 import numpy as np
 import tensorflow as tf
 
+from mcrpy.src import functions
 from mcrpy.src.IndicatorFunction import IndicatorFunction
 from mcrpy.orientation import Orientation, Quaternion
 from mcrpy.orientation.UnnormalizedQuaternion import UnnormalizedQuaternion
@@ -47,7 +48,7 @@ class Descriptor(ABC):
         }
         unexpanded_singlephase_descriptor = cls.wrap_singlephase_descriptor(**singlephase_kwargs)
 
-        @tf.function
+        @functions.function
         def singlegrid_descriptor(inputs):
             interm = unexpanded_singlephase_descriptor(inputs)
             outputs = tf.expand_dims(interm, axis=0)
@@ -78,7 +79,7 @@ class Descriptor(ABC):
         else:
             logging.info("Could create all {} MG levels".format(mg_levels))
 
-        @tf.function
+        @functions.function
         def multigrid_descriptor(mg_input):
             mg_layers = []
             # print('######################## enter function #############################')
@@ -123,7 +124,7 @@ class Descriptor(ABC):
             y_tf = tf.constant(y_np.astype(np.float64), dtype=tf.float64)
             return y_tf
 
-        @tf.function
+        @functions.function
         def compute_descriptor_compiled(x: tf.Tensor) -> tf.Tensor:
             py_descriptor = tf.py_function(func=compute_descriptor_tf, inp=[x], Tout=tf.float64)
             return py_descriptor
@@ -152,7 +153,7 @@ class Descriptor(ABC):
         mask, swap_args = cls.define_comparison_mask(**kwargs)
         if mask is None:
 
-            @tf.function
+            @functions.function
             def compare(x, y):
                 try:
                     return x - y
@@ -169,13 +170,13 @@ class Descriptor(ABC):
 
             return compare
 
-        @tf.function
+        @functions.function
         def compare_reduce_desired(smaller: tf.Tensor, larger: tf.Tensor) -> tf.Tensor:
             return tf.boolean_mask(larger, mask) - tf.reshape(smaller, [-1])
 
         if swap_args:
 
-            @tf.function
+            @functions.function
             def compare_reduce_current(larger: tf.Tensor, smaller: tf.Tensor) -> tf.Tensor:
                 return compare_reduce_desired(smaller, larger)
 
@@ -278,7 +279,7 @@ class Descriptor(ABC):
 
 def make_image_padder(pad_x: int, pad_y: int):
 
-    @tf.function
+    @functions.function
     @tf.recompute_grad
     def tile_img(img: tf.Tensor) -> tf.Tensor:
         """Tile an image. Needed for periodic boundary conditions in convolution."""
@@ -291,7 +292,7 @@ def make_image_padder(pad_x: int, pad_y: int):
 
 def make_image_padder_3d(pad_x: int, pad_y: int, pad_z: int):
 
-    @tf.function
+    @functions.function
     @tf.recompute_grad
     def tile_img(img: tf.Tensor) -> tf.Tensor:
         """Tile an image. Needed for periodic boundary conditions in convolution."""

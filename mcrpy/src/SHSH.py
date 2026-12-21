@@ -6,6 +6,7 @@ from typing import List, Tuple
 import tensorflow as tf
 import numpy as np
 
+from mcrpy.src import functions
 from mcrpy.orientation import Orientation, Hypersphere, UnnormalizedQuaternion
 from mcrpy.src.Symmetry import Symmetry
 
@@ -66,7 +67,7 @@ def make_shsh_encoding(
         for order, exponents, coefficients in shsh_polynomials(symmetry, orientation_representation_dimension)
     ]
 
-    @tf.function
+    @functions.function
     def shsh_encoding(x: Orientation) -> tf.Tensor:
         q = tf.reshape(x.astype(UnnormalizedQuaternion).x, [-1, 4])
         q = q * tf.math.rsqrt(tf.reduce_sum(tf.square(q), axis=-1, keepdims=True))

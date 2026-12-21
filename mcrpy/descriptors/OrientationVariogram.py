@@ -22,6 +22,7 @@ import logging
 import tensorflow as tf
 import numpy as np
 
+from mcrpy.src import functions
 from mcrpy.src import descriptor_factory
 from mcrpy.descriptors.Descriptor import make_image_padder
 from mcrpy.descriptors.OrientationDescriptor import OrientationDescriptor
@@ -106,7 +107,7 @@ class OrientationVariogram(OrientationDescriptor):
             filters_tf_dense = tf.cast(filters_tf_dense, tf.float64)
             return filters_tf_dense
 
-        @tf.function
+        @functions.function
         def fix_ensemble_shift(img_convolved: tf.Tensor) -> tf.Tensor:
             """Fixes ensemble shift that results from convolution filter optimization undertaken in make_dense_filters.
             In pseudocode, this does concat(positives, concat(negatives[:upper part down], negatives[:lower part up], axis=h), axis=c).
@@ -121,7 +122,7 @@ class OrientationVariogram(OrientationDescriptor):
             img_convolved_fixed = tf.concat([positives, negatives_fixed], 3)
             return img_convolved_fixed
 
-        @tf.function
+        @functions.function
         def normalized_gm(activations: tf.Tensor, layer_area: int, n_channels: int) -> tf.Tensor:
             """Compute normalized Gram matrix."""
             F = tf.reshape(activations, (layer_area, n_channels))
@@ -129,7 +130,7 @@ class OrientationVariogram(OrientationDescriptor):
             normalized_gram_matrix = gram_matrix / layer_area
             return normalized_gram_matrix
 
-        @tf.function
+        @functions.function
         def l_gram_function(img_thresholded: tf.Tensor) -> tf.Tensor:
             _, img_height, img_width, out_channels = img_thresholded.shape.as_list()
             layer_area = img_height * img_width
@@ -138,7 +139,7 @@ class OrientationVariogram(OrientationDescriptor):
 
         filters = make_dense_filters()
 
-        @tf.function
+        @functions.function
         def model(mg_input):
             variogram_list = []
             img_tiled = tile_img(mg_input) if periodic else mg_input

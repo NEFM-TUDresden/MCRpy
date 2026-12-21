@@ -20,8 +20,8 @@ from __future__ import annotations
 
 import logging
 import tensorflow as tf
-import numpy as np
 
+from mcrpy.src import functions
 from mcrpy.src import descriptor_factory
 from mcrpy.descriptors.OrientationDescriptor import OrientationDescriptor
 
@@ -40,27 +40,21 @@ class OrientationFFTCorrelations(OrientationDescriptor):
     ) -> callable:
 
         include_auto = False
-        mask = np.zeros(desired_shape_2d)
         i_center = desired_shape_2d[0] // 2
         j_center = desired_shape_2d[1] // 2
         n_components = tf.constant(desired_shape_2d[0] * desired_shape_2d[1], dtype=tf.complex128)
-        mask[i_center - limit_to + 1 : i_center + limit_to, j_center - limit_to + 1 : j_center + limit_to] = 1
-        mask = mask.astype(bool)
-        mask = tf.constant(mask, dtype=tf.bool)
-        broadcast_mask = tf.broadcast_to(tf.expand_dims(mask, 0), (n_shsh_terms, *tf.shape(mask)))
-        descriptor_shape = (limit_to * 2 - 1,) * 2
-        batched_descriptor_shape = (n_shsh_terms, limit_to * 2 - 1, limit_to * 2 - 1)
+        i_window = slice(i_center - limit_to + 1, i_center + limit_to)
+        j_window = slice(j_center - limit_to + 1, j_center + limit_to)
+        descriptor_shape = (n_shsh_terms, limit_to * 2 - 1, limit_to * 2 - 1)
 
-        @tf.function
+        @functions.function
         def model(shsh_input: tf.Tensor) -> tf.Tensor:
             shsh_input_batched = tf.stack(tf.unstack(shsh_input[0], axis=-1), axis=0)
             shsh_fourier_batched = tf.signal.rfft2d(shsh_input_batched)
             fourier_coefficients = shsh_fourier_batched * tf.math.conj(shsh_fourier_batched) / n_components
-            real_coefficients = tf.signal.irfft2d(fourier_coefficients)
+            real_coefficients = tf.signal.irfft2d(fourier_coefficients, desired_shape_2d)
             real_coefficients = tf.signal.fftshift(real_coefficients)
-            selected_components = tf.boolean_mask(tf.cast(real_coefficients, tf.float64), broadcast_mask)
-            selected_components = tf.reshape(selected_components, batched_descriptor_shape)
-            return selected_components
+            return tf.reshape(tf.cast(real_coefficients, tf.float64)[:, i_window, j_window], descriptor_shape)
 
         return model
 

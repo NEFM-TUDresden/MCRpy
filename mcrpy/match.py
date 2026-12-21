@@ -284,6 +284,10 @@ def cli_main():
         default=1,
     )
     parser.add_argument(
+        "--jit_compile", dest="jit_compile", action="store_true", help="Compile loss and gradient with XLA."
+    )
+    parser.set_defaults(jit_compile=False)
+    parser.add_argument(
         "--slice_batch_pixels",
         type=int,
         help="3D: maximum number of pixels evaluated at once. For n slices of h x w pixels use n*h*w. "

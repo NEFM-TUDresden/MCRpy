@@ -52,6 +52,23 @@ def make_2d_gradients(loss_function: callable) -> callable:
     return gradient_computation
 
 
+def make_2d_gradients_compiled(loss_function: callable, ori_repr: type) -> callable:
+    """Same as make_2d_gradients for orientations, as one XLA-compiled function."""
+
+    @tf.function(jit_compile=True)
+    def value_and_gradient(x: tf.Tensor):
+        with tf.GradientTape() as tape:
+            tape.watch(x)
+            loss = loss_function(ori_repr(x))
+        return loss, tape.gradient(loss, x)
+
+    def gradient_computation(ms: Microstructure):
+        loss, grads = value_and_gradient(ms.x)
+        return loss, [grads]
+
+    return gradient_computation
+
+
 def make_3d_gradients(
     loss_function: Union[callable, List[callable], Tuple[callable]], shape_3d: Tuple[int]
 ) -> callable:
@@ -90,6 +107,7 @@ def make_3d_gradients(
 def make_3d_gradients_in_graph(
     loss_function: Union[callable, List[callable], Tuple[callable]],
     ori_repr: type = None,
+    jit_compile: bool = False,
     slice_batch_pixels: int = 1 * 128 * 128,
 ) -> callable:
     """Same loss and gradient as make_3d_gradients, computed in a single graph. Per direction, the slices are
@@ -130,7 +148,7 @@ def make_3d_gradients_in_graph(
         )
         return total, tf.reshape(grads.stack(), slices.shape)
 
-    @tf.function
+    @tf.function(jit_compile=True if jit_compile else None)
     def value_and_gradient(x: tf.Tensor):
         total_loss = tf.constant(0.0, tf.float64)
         total_grads = tf.zeros_like(x)
@@ -239,6 +257,7 @@ def make_call_loss(
     greedy: bool = False,
     batch_size: int = 1,
     full_3d: bool = False,
+    jit_compile: bool = False,
     slice_batch_pixels: int = 1 * 128 * 128,
 ) -> callable:  # sourcery skip: remove-redundant-if
     """Make and return a function that computes the loss_function and
@@ -254,6 +273,8 @@ def make_call_loss(
     if ms_is_2d and not is_gradient_based:
         return make_2d_nograds(loss_function)
     if ms_is_2d and is_gradient_based:
+        if jit_compile:
+            return make_2d_gradients_compiled(loss_function, ori_repr)
         return make_2d_gradients(loss_function)
     elif ms_is_3d and not is_gradient_based:
         if sparse:
@@ -264,6 +285,6 @@ def make_call_loss(
         if greedy:
             return make_3d_gradients_greedy(loss_function, ms.shape, batch_size=batch_size)
         else:
-            return make_3d_gradients_in_graph(loss_function, ori_repr, slice_batch_pixels)
+            return make_3d_gradients_in_graph(loss_function, ori_repr, jit_compile, slice_batch_pixels)
     else:
         raise ValueError("Desired shape must be 2D or 3D")

@@ -22,6 +22,7 @@ import logging
 import tensorflow as tf
 import numpy as np
 
+from mcrpy.src import functions
 from mcrpy.src import descriptor_factory
 from mcrpy.descriptors.Descriptor import make_image_padder
 from mcrpy.descriptors.OrientationDescriptor import OrientationDescriptor
@@ -36,7 +37,7 @@ class ODFExpansion(OrientationDescriptor):
     @staticmethod
     def make_orientation_descriptor(n_shsh_terms: int = None, **kwargs) -> callable:
 
-        @tf.function
+        @functions.function
         def model(x):
             descriptors = []
             for o_dim in range(n_shsh_terms):

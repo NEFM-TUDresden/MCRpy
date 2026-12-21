@@ -21,6 +21,7 @@ from typing import Callable
 
 import tensorflow as tf
 
+from mcrpy.src import functions
 from mcrpy.src import descriptor_factory
 from mcrpy.descriptors.OrientationDescriptor import OrientationDescriptor
 from mcrpy.descriptors.Descriptor import make_image_padder
@@ -45,13 +46,13 @@ class OrientationVariation(OrientationDescriptor):
 
         tile_img = make_image_padder(1, 1)
 
-        @tf.function
+        @functions.function
         def periodic_variation(img: tf.Tensor) -> tf.Tensor:
             img_tiled = tile_img(tf.expand_dims(img, axis=-1))
             var = tf.image.total_variation(img_tiled) / tf.cast(tf.math.reduce_prod(tf.shape(img)), tf.float64)
             return var
 
-        @tf.function
+        @functions.function
         def model(x: tf.Tensor) -> tf.Tensor:
             all_distributions = [
                 periodic_variation(x[:, :, :, i]) for i in range(cls.orientation_representation_dimension)

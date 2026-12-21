@@ -21,6 +21,7 @@ from __future__ import annotations
 import numpy as np
 import tensorflow as tf
 
+from mcrpy.src import functions
 from mcrpy.src import loss_factory
 from mcrpy.losses.Loss import Loss
 
@@ -28,7 +29,7 @@ from mcrpy.losses.Loss import Loss
 class RMS(Loss):
     @staticmethod
     def define_norm() -> callable:
-        @tf.function
+        @functions.function
         def norm(array: tf.Tensor) -> tf.Tensor:
             energy = tf.math.sqrt(tf.math.reduce_mean(tf.math.square(array)))
             return energy

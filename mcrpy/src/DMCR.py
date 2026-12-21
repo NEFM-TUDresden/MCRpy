@@ -38,6 +38,7 @@ from mcrpy.src import descriptor_factory
 from mcrpy.src import loss_factory
 from mcrpy.src import optimizer_factory
 from mcrpy.src import loss_computation
+from mcrpy.src import functions
 from mcrpy.src import profile
 from mcrpy.src.Microstructure import Microstructure
 from mcrpy.src.MutableMicrostructure import MutableMicrostructure
@@ -75,6 +76,7 @@ class DMCR:
         initial_microstructure: Microstructure = None,
         ori_repr: str = None,
         full_3d: bool = False,
+        jit_compile: bool = False,
         slice_batch_pixels: int = 1 * 128 * 128,
         **kwargs,
     ):
@@ -158,6 +160,10 @@ class DMCR:
         if self.use_orientations:
             assert all(orientation_descriptors), "If one descriptor is an OrientationDescriptor, then all should be"
             assert not use_multiphase, "Orientations and multiphase cannot be used together"
+
+        self.jit_compile = jit_compile and self.use_orientations and self.is_gradient_based and not greedy
+        if jit_compile and not self.jit_compile:
+            logging.warning("jit_compile is ignored: it needs orientations and a gradient-based, non-greedy optimizer")
 
         # use default descriptor weights if no descriptor weights are given
         if descriptor_weights is None:
@@ -394,14 +400,15 @@ class DMCR:
         # init ms
         self.initialize_microstructure(previous_solution)
 
-        # set up descriptor
-        self.setup_descriptor()
+        with functions.inline(self.jit_compile):
+            # set up descriptor
+            self.setup_descriptor()
 
-        # assert that we are ready to reconstruct
-        self._assert_initialization()
+            # assert that we are ready to reconstruct
+            self._assert_initialization()
 
-        # create loss
-        self._create_loss(mg_levels, mg_level)
+            # create loss
+            self._create_loss(mg_levels, mg_level)
 
         # create optimizer
         self._create_optimizer()
@@ -479,6 +486,7 @@ class DMCR:
                 greedy=self.greedy,
                 batch_size=self.batch_size,
                 full_3d=self.full_3d,
+                jit_compile=self.jit_compile,
                 slice_batch_pixels=self.slice_batch_pixels,
             )
         )

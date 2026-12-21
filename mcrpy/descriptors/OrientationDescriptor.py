@@ -24,6 +24,7 @@ import logging
 import numpy as np
 import tensorflow as tf
 
+from mcrpy.src import functions
 from mcrpy.descriptors.Descriptor import Descriptor
 from mcrpy.src.SHSH import make_shsh_encoding
 from mcrpy.orientation import Orientation, Rodrigues, Hypersphere, UnnormalizedQuaternion
@@ -75,11 +76,11 @@ class OrientationDescriptor(Descriptor):
         else:
             ori_converter = lambda x: symmetry.project_to_fz(x.astype(cls.required_orientation_representation))
 
-        @tf.function
+        @functions.function
         def encode(x: Orientation) -> tf.Tensor:
             return ori_converter(x)
 
-        @tf.function
+        @functions.function
         def from_encoded(ori_conv: tf.Tensor) -> tf.Tensor:
             return tf.expand_dims(singlephase_descriptor(ori_conv), axis=0)
 

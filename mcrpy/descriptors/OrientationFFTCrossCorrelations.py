@@ -20,8 +20,8 @@ from __future__ import annotations
 
 import logging
 import tensorflow as tf
-import numpy as np
 
+from mcrpy.src import functions
 from mcrpy.src import descriptor_factory
 from mcrpy.descriptors.OrientationDescriptor import OrientationDescriptor
 
@@ -39,15 +39,13 @@ class OrientationFFTCrossCorrelations(OrientationDescriptor):
     ) -> callable:
 
         include_auto = False
-        mask = np.zeros(desired_shape_2d)
         i_center = desired_shape_2d[0] // 2
         j_center = desired_shape_2d[1] // 2
-        mask[i_center - limit_to + 1 : i_center + limit_to, j_center - limit_to + 1 : j_center + limit_to] = 1
-        mask = mask.astype(bool)
-        mask = tf.constant(mask, dtype=tf.bool)
+        i_window = slice(i_center - limit_to + 1, i_center + limit_to)
+        j_window = slice(j_center - limit_to + 1, j_center + limit_to)
         descriptor_shape = (limit_to * 2 - 1,) * 2
 
-        @tf.function
+        @functions.function
         def model(mg_input):
             correlation_list = []
             for phase_from in range(n_shsh_terms):
@@ -63,10 +61,8 @@ class OrientationFFTCrossCorrelations(OrientationDescriptor):
                     )
                     real_coefficients = tf.signal.ifft2d(fourier_coefficients)
                     real_coefficients = tf.signal.fftshift(real_coefficients)
-                    selected_components = tf.reshape(
-                        tf.boolean_mask(tf.cast(real_coefficients, tf.float64), mask), descriptor_shape
-                    )
-                    correlation_list.append(selected_components)
+                    selected_components = tf.cast(real_coefficients, tf.float64)[i_window, j_window]
+                    correlation_list.append(tf.reshape(selected_components, descriptor_shape))
             return tf.stack(correlation_list, axis=0)
 
         return model
