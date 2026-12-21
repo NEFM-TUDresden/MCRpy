@@ -1,4 +1,4 @@
-"""Whole reconstructions: fundamental zone, seed and multigrid levels."""
+"""Whole reconstructions: fundamental zone, seed, multigrid levels and the stored convergence data."""
 
 import tempfile
 import unittest
@@ -103,6 +103,47 @@ class TestMultigrid(unittest.TestCase):
             dmcr = build_dmcr(QUATERNIONS, ["OrientationVariationMoments"], (32, 32), upsampling=upsampling)
             copied = np.repeat(np.repeat(ms.x.numpy(), 2, axis=1), 2, axis=2)
             self.assertEqual(np.array_equal(dmcr.resample_microstructure(ms), copied), upsampling == "nearest")
+
+
+class TestConvergenceData(unittest.TestCase):
+    def test_no_raw_data(self):
+        """Only the result is stored, but the losses of all iterations."""
+        for keep_raw_data in (True, False):
+            data, result = reconstruct(
+                PHASES, ["Correlations"], max_iter=5, convergence_data_steps=2, seed=0, keep_raw_data=keep_raw_data
+            )
+            self.assertEqual(len(data["raw_data"]), len(data["scatter_data"]))
+            self.assertGreaterEqual(len(data["line_data"]), 6)
+            self.assertEqual(len(data["raw_data"]) > 1, keep_raw_data)
+            np.testing.assert_array_equal(data["raw_data"][-1].x, result.x)
+
+    def check_components(self, *args, **settings):
+        """The terms of the descriptors add up to the loss, also after the final projection to the fundamental zone."""
+        data, _ = reconstruct(*args, component_data_steps=2, **settings)
+        components = data["component_data"]
+        self.assertEqual(components.shape[1], 3 + len(args[1]))
+        self.assertTrue(np.all(components[:, 3:] > 0))
+        np.testing.assert_allclose(components[:, 3:].sum(axis=1), components[:, 2], rtol=1e-9)
+
+    def test_components_phases(self):
+        self.check_components(PHASES, ["Correlations", "Variation"], max_iter=5, use_multigrid_reconstruction=True)
+
+    def test_components_3d(self):
+        self.check_components(PHASES, ["Correlations", "Variation"], (16, 16, 16), max_iter=4)
+
+    def test_components_orientations(self):
+        types = ["OrientationTwoPointCorrelations", "OrientationVariationMoments"]
+        self.check_components(QUATERNIONS, types, max_iter=30, optimizer_type="LBFGSGPU")
+
+    def test_components_greedy(self):
+        """Of all slices, and the run is the same as without them."""
+        args = (PHASES, ["Correlations", "Variation"], (16, 16, 16))
+        settings = dict(max_iter=4, optimizer_type="Adam", greedy=True, seed=0)
+        data, _ = reconstruct(*args, component_data_steps=2, **settings)
+        np.testing.assert_array_equal(losses(data), losses(reconstruct(*args, **settings)[0]))
+        components = data["component_data"]
+        full, _ = reconstruct(*args, component_data_steps=1, **{**settings, "greedy": False})
+        np.testing.assert_allclose(components[0, 3:], full["component_data"][0, 3:], rtol=1e-9)
 
 
 if __name__ == "__main__":

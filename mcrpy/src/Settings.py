@@ -110,6 +110,8 @@ class ReconstructionSettings(CommonSettings, OptimizerSettings, LossSettings, De
     start_level: int = None  # multigrid: skip the coarser levels, 0 is the finest
     minimal_resolution: int = None  # multigrid: half the pixels per side of the coarsest level, None: limit_to
     upsampling: str = "linear"  # multigrid: interpolation to the next level, "linear" or "nearest"
+    keep_raw_data: bool = True  # store the microstructure every convergence_data_steps, not only the result
+    component_data_steps: int = None  # store the term of each descriptor in the loss every x steps
 
 
 @dataclass

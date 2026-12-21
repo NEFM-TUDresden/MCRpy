@@ -83,6 +83,8 @@ class DMCR:
         max_iter_per_level: List[int] = None,
         start_level: int = None,
         upsampling: str = "linear",
+        keep_raw_data: bool = True,
+        component_data_steps: int = None,
         **kwargs,
     ):
         """Initializer for differentiable microstructure characterisation and reconstruction (DMCR).
@@ -142,13 +144,15 @@ class DMCR:
         self.max_iter_per_level = max_iter_per_level
         self.start_level = start_level
         self.upsampling = upsampling
+        self.keep_raw_data = keep_raw_data
+        self.component_data_steps = component_data_steps
         if seed is not None:
             random.seed(seed)
             np.random.seed(seed)
             tf.random.set_seed(seed)
         tf.keras.backend.set_floatx("float64")
         self.kwargs = kwargs
-        self.convergence_data = {"raw_data": [], "line_data": [], "scatter_data": []}
+        self.convergence_data = {"raw_data": [], "line_data": [], "scatter_data": [], "component_data": []}
         self._pbar = None
         self._pbar_last_iter = 0
 
@@ -327,6 +331,8 @@ class DMCR:
     def reconstruction_callback(self, n_iter: int, l: float, ms: Microstructure, force_save: int = False):
         """Function to call every iteration for monitoring convergence and storing results. Technically not a callback function."""
         self.convergence_data["line_data"].append((n_iter, l))
+        if self.component_data_steps is not None and (n_iter % self.component_data_steps == 0 or force_save):
+            self._append_component_data(n_iter, l, ms)
 
         if n_iter % self.convergence_data_steps == 0 or force_save:
             n_digits = len(str(self.max_iter))
@@ -336,7 +342,8 @@ class DMCR:
                 f"{l:>12.6e}",
                 output_stream=sys.stdout,
             )
-            self._append_to_convergence_data(n_iter, l)
+            if self.keep_raw_data or force_save:
+                self._append_to_convergence_data(n_iter, l)
         if n_iter % self.outfile_data_steps == 0 and (n_iter > 0 or self.outfile_data_steps < np.inf):
             self._write_intermediate_result(n_iter, ms)
 
@@ -350,6 +357,12 @@ class DMCR:
     def _append_to_convergence_data(self, n_iter, l):
         self.convergence_data["scatter_data"].append((n_iter, l))
         self.convergence_data["raw_data"].append(copy.deepcopy(self.ms))
+
+    def _append_component_data(self, n_iter, l, ms):
+        """Append (multigrid level, iteration, loss, term of each descriptor in the loss of all slices)."""
+        terms = [call_loss(ms) for call_loss in self.call_descriptor_losses]
+        terms = [float(term[0] if self.is_gradient_based else term) for term in terms]
+        self.convergence_data["component_data"].append((self.mg_level, n_iter, float(l), *terms))
 
     @log.log_this
     @profile.maybe_profile("logdir")
@@ -481,6 +494,17 @@ class DMCR:
                 slice_batch_pixels=self.slice_batch_pixels,
             )
         )
+        self.call_descriptor_losses = [  # like the loss, but always of all slices
+            loss_computation.make_call_loss(
+                loss,
+                self.ms,
+                self.is_gradient_based,
+                full_3d=self.full_3d,
+                jit_compile=self.jit_compile,
+                slice_batch_pixels=self.slice_batch_pixels,
+            )
+            for loss in self.descriptor_losses
+        ]
 
         # pass vf information extra if needed
         if optimizer_factory.optimizer_classes[self.optimizer_type].is_vf_based:
@@ -513,4 +537,12 @@ class DMCR:
             **self.kwargs,
         }
         self.loss = loss_factory.create(self.loss_type, non_cubic_3d=self.non_cubic_3d, arguments=loss_kwargs)
+
+        # the same loss with only one descriptor each, for component_data. With MSE and SSE, they add up to the loss
+        self.descriptor_losses = []
+        for i in range(len(self.descriptor_weights) if self.component_data_steps is not None else 0):
+            loss_kwargs["descriptor_weights"] = [w if j == i else 0.0 for j, w in enumerate(self.descriptor_weights)]
+            self.descriptor_losses.append(
+                loss_factory.create(self.loss_type, non_cubic_3d=self.non_cubic_3d, arguments=loss_kwargs)
+            )
 

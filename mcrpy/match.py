@@ -351,6 +351,20 @@ def cli_main():
         default="linear",
         choices=["linear", "nearest"],
     )
+    parser.add_argument(
+        "--no_raw_data",
+        dest="keep_raw_data",
+        action="store_false",
+        help="Store only the resulting microstructure in the convergence data, not one every convergence_data_steps. "
+        "Saves GPU memory in 3D.",
+    )
+    parser.set_defaults(keep_raw_data=True)
+    parser.add_argument(
+        "--component_data_steps",
+        type=int,
+        help="Each x steps store the term of each descriptor in the loss. Default is None: never.",
+        default=None,
+    )
     args = parser.parse_args()
     main(args)
 
