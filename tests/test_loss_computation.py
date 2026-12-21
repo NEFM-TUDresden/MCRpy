@@ -1,6 +1,7 @@
 """In-graph 3D gradient and XLA compilation against the original implementations: same loss and gradient to rounding."""
 
 import unittest
+from unittest import mock
 
 import numpy as np
 import tensorflow as tf
@@ -13,6 +14,12 @@ SHAPE_2D, SHAPE_3D = (32, 32), (16, 16, 16)
 QUATERNIONS = voronoi_quaternions(SHAPE_2D)
 PHASES = voronoi(SHAPE_2D) % 2
 ORIENTATION_DESCRIPTORS = ["OrientationThreePointVariogram", "OrientationVariationMoments"]
+MORE_ORIENTATION_DESCRIPTORS = [
+    "OrientationTwoPointCorrelations",
+    "OrientationTwoPointVariogram",
+    "OrientationDisorientationDistribution",
+    "OrientationCorrelations",
+]
 PHASE_DESCRIPTORS = ["Correlations", "Variation"]
 
 
@@ -36,6 +43,9 @@ class TestGradient3D(LossTestCase):
     def test_orientations(self):
         self.compare(build_dmcr(QUATERNIONS, ORIENTATION_DESCRIPTORS, SHAPE_3D))
 
+    def test_more_orientations(self):
+        self.compare(build_dmcr(QUATERNIONS, MORE_ORIENTATION_DESCRIPTORS, SHAPE_3D, n_shsh_terms=3))
+
     def test_phases_multigrid(self):
         self.compare(build_dmcr(PHASES, PHASE_DESCRIPTORS, SHAPE_3D, use_multigrid_reconstruction=True))
 
@@ -46,12 +56,20 @@ class TestGradient3D(LossTestCase):
     def test_non_cubic(self):
         self.compare(build_dmcr(PHASES, PHASE_DESCRIPTORS, (16, 12, 10), anisotropic=True))
 
+    def test_greedy_batch_size(self):
+        """The command line passes batch_size as a float."""
+        dmcr = build_dmcr(PHASES, ["Variation"], SHAPE_3D, greedy=True, batch_size=2.0)
+        loss, _ = dmcr.opt.call_loss(dmcr.ms)
+        self.assertGreater(float(loss), 0)
+
 
 class TestJitCompile(LossTestCase):
-    def compare(self, reference, descriptors, shape):
+    def compare(self, reference, descriptors, shape, **settings):
         expected, result = (
             dmcr.opt.call_loss(dmcr.ms)
-            for dmcr in (build_dmcr(reference, descriptors, shape, jit_compile=jit) for jit in (False, True))
+            for dmcr in (
+                build_dmcr(reference, descriptors, shape, jit_compile=jit, **settings) for jit in (False, True)
+            )
         )
         self.assert_same(result, expected)
 
@@ -62,8 +80,19 @@ class TestJitCompile(LossTestCase):
         fft_descriptors = ["OrientationFFTCorrelations", "OrientationFFTCrossCorrelations", "ODFExpansion"]
         self.compare(QUATERNIONS, fft_descriptors, SHAPE_2D)
 
+    def test_2d_more(self):
+        self.compare(QUATERNIONS, MORE_ORIENTATION_DESCRIPTORS, SHAPE_2D)
+
     def test_3d(self):
         self.compare(QUATERNIONS, ORIENTATION_DESCRIPTORS, SHAPE_3D)
+
+    def test_3d_more(self):
+        self.compare(QUATERNIONS, MORE_ORIENTATION_DESCRIPTORS, SHAPE_3D, n_shsh_terms=3)
+
+    def test_3d_low_memory(self):
+        """OrientationThreePointVariogram with one SHSH term at a time."""
+        with mock.patch("mcrpy.descriptors.OrientationThreePointVariogram.MAX_GIB", 0.0):
+            self.compare(QUATERNIONS, ["OrientationThreePointVariogram"], SHAPE_3D)
 
     def test_ignored_for_phases(self):
         self.assertFalse(build_dmcr(PHASES, ["Variation"], SHAPE_2D, jit_compile=True).jit_compile)
