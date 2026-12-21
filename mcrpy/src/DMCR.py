@@ -312,15 +312,7 @@ class DMCR:
             zoom_factor = tuple(des / cur for des, cur in zip(self.desired_shape_extended, ms.x_shape))
         return ndimg.zoom(ms.x.numpy(), zoom_factor, order=1)
 
-    def print_percentage_in_fz(self, ms: Microstructure, n_iter: int = None, check_trigger_restart: bool = False):
-        percentage_in_fz = tf.reduce_mean(tf.cast(ms.symmetry.in_fz(ms.ori), tf.float32)).numpy()
-        tf.print("Percentage in FZ: ", percentage_in_fz * 100, output_stream=sys.stdout)
-        if percentage_in_fz < 0.99 and check_trigger_restart:
-            raise FZError(n_iter if n_iter is not None else 0)
-
-    def reconstruction_callback(
-        self, n_iter: int, l: float, ms: Microstructure, force_save: int = False, safe_mode: bool = False
-    ):
+    def reconstruction_callback(self, n_iter: int, l: float, ms: Microstructure, force_save: int = False):
         """Function to call every iteration for monitoring convergence and storing results. Technically not a callback function."""
         self.convergence_data["line_data"].append((n_iter, l))
 
@@ -332,8 +324,7 @@ class DMCR:
                 f"{l:>12.6e}",
                 output_stream=sys.stdout,
             )
-            trigger_fzerror = safe_mode
-            self._append_to_convergence_data(n_iter, l, ms, trigger_fzerror)
+            self._append_to_convergence_data(n_iter, l)
         if n_iter % self.outfile_data_steps == 0 and (n_iter > 0 or self.outfile_data_steps < np.inf):
             self._write_intermediate_result(n_iter, ms)
 
@@ -344,14 +335,9 @@ class DMCR:
         outfile = os.path.join(foldername, filename)
         ms.to_npy(outfile)
 
-    def _append_to_convergence_data(self, n_iter, l, ms, safe_mode):
-        if self.use_orientations:
-            self.print_percentage_in_fz(ms, n_iter=n_iter, check_trigger_restart=n_iter >= 100 and not safe_mode)
+    def _append_to_convergence_data(self, n_iter, l):
         self.convergence_data["scatter_data"].append((n_iter, l))
         self.convergence_data["raw_data"].append(copy.deepcopy(self.ms))
-        if self.use_orientations:
-            tmp = self.convergence_data["raw_data"][-1]
-            tmp.x.assign(self.ms.symmetry.project_to_fz(tmp.ori).x)
 
     @log.log_this
     @profile.maybe_profile("logdir")
@@ -368,7 +354,8 @@ class DMCR:
 
             last_iter = None
             try:
-                last_iter = self._optimize(last_iter)
+                print("start optimization")
+                last_iter = self.opt.optimize(self.ms)
             except KeyboardInterrupt:
                 logging.info("KeyboardInterrupt, stop opt and continue")
                 last_iter = self.max_iter
@@ -377,11 +364,13 @@ class DMCR:
                 if self._pbar is not None:
                     self._pbar.close()
                     self._pbar = None
+                if self.use_orientations:  # no effect on the loss, but on the interpolation to the next level
+                    self.ms.x.assign(self.ms.symmetry.project_to_fz(self.ms.ori).x)
             previous_solution = self.ms
         assert last_iter is not None
 
         # add last state
-        self.reconstruction_callback(last_iter + 1, self.opt.current_loss, self.ms, force_save=True, safe_mode=True)
+        self.reconstruction_callback(last_iter + 1, self.opt.current_loss, self.ms, force_save=True)
 
         # convert convergence data to np
         for k, v in self.convergence_data.items():
@@ -417,28 +406,6 @@ class DMCR:
         n_digits = len(str(self.max_iter))
         header = f"\t{'Time':>8}  " f"{'Iter':>{n_digits*2+1}}  " f"{'Loss':>12}"
         tf.print(header, output_stream=sys.stdout)
-
-    def _optimize(self, last_iter):
-        n_reprojection = 0
-        for _ in range(100):
-            print("start optimization")
-            try:
-                last_iter = self.opt.optimize(self.ms, restart_from_niter=last_iter)
-            except FZError as fze:
-                last_iter = fze.iteration
-                n_reprojection += 1
-                if n_reprojection >= 50:
-                    print("max n_reprojections reached")
-                    break
-                print(f"reprojection number {n_reprojection}")
-                self.ms.x.assign(self.ms.symmetry.project_to_fz(self.ms.ori).x)
-                self.print_percentage_in_fz(self.ms)
-                continue
-            else:
-                break
-        else:
-            print("max number of optimization restarts reached")
-        return last_iter
 
     def _assert_initialization(self):
         assert self.desired_descriptor is not None
@@ -522,10 +489,4 @@ class DMCR:
             **self.kwargs,
         }
         self.loss = loss_factory.create(self.loss_type, non_cubic_3d=self.non_cubic_3d, arguments=loss_kwargs)
-
-
-class FZError(Exception):
-    def __init__(self, iteration: int) -> None:
-        super().__init__()
-        self.iteration = iteration
 
