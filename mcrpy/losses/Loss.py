@@ -120,6 +120,7 @@ class Loss(ABC):
         @tf.function
         def compute_energy(x):
             flattened_difference_list = []
+            encodings = {}
             for (
                 descriptor_function,
                 desired_descriptor,
@@ -133,7 +134,13 @@ class Loss(ABC):
                 descriptor_comparisons,
                 descriptor_is_multiphase,
             ):
-                current_descriptor = descriptor_function(x)
+                encoding_key = getattr(descriptor_function, "encoding_key", None)
+                if encoding_key is None:
+                    current_descriptor = descriptor_function(x)
+                else:  # encode once for all descriptors with the same encoding
+                    if encoding_key not in encodings:
+                        encodings[encoding_key] = descriptor_function.encode(x)
+                    current_descriptor = descriptor_function.from_encoded(encodings[encoding_key])
                 desired_descriptor = tf.cast(tf.constant(desired_descriptor), tf.float64)
                 descriptor_differences = []
                 phase_iterator = iterate_multiphase_descriptor if d_is_multiphase else iterate_normal_descriptor

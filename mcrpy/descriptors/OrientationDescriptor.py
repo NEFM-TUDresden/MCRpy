@@ -76,12 +76,16 @@ class OrientationDescriptor(Descriptor):
             ori_converter = lambda x: symmetry.project_to_fz(x.astype(cls.required_orientation_representation))
 
         @tf.function
-        def singlephase_wrapper(x: tf.Tensor) -> tf.Tensor:
-            ori_conv = ori_converter(x)
-            phase_descriptor = tf.expand_dims(singlephase_descriptor(ori_conv), axis=0)
-            return phase_descriptor
+        def encode(x: Orientation) -> tf.Tensor:
+            return ori_converter(x)
 
-        return singlephase_wrapper
+        @tf.function
+        def from_encoded(ori_conv: tf.Tensor) -> tf.Tensor:
+            return tf.expand_dims(singlephase_descriptor(ori_conv), axis=0)
+
+        uses_shsh = cls.required_orientation_representation is None
+        encoding_key = (symmetry, n_shsh_terms, tuple(desired_shape_2d)) if uses_shsh else None
+        return EncodedDescriptor(encode, from_encoded, encoding_key)
 
     @classmethod
     def make_singlephase_descriptor(cls, **kwargs) -> callable:
@@ -92,3 +96,16 @@ class OrientationDescriptor(Descriptor):
     def make_orientation_descriptor(cls, **kwargs) -> callable:
         """Analogous to make_singlephase_descriptor for phase microstructures."""
         raise NotImplementedError("Implement this in all used Descriptor subclasses")
+
+
+class EncodedDescriptor:
+    """Orientation descriptor split into encode (orientations -> SHSH) and from_encoded (SHSH -> descriptor), so that
+    a loss can encode once for all descriptors with the same encoding_key."""
+
+    def __init__(self, encode: callable, from_encoded: callable, encoding_key: tuple = None):
+        self.encode = encode
+        self.from_encoded = from_encoded
+        self.encoding_key = encoding_key
+
+    def __call__(self, x: Orientation) -> tf.Tensor:
+        return self.from_encoded(self.encode(x))
