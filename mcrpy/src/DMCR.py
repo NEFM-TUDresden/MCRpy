@@ -80,6 +80,9 @@ class DMCR:
         jit_compile: bool = False,
         slice_batch_pixels: int = 1 * 128 * 128,
         seed: int = None,
+        max_iter_per_level: List[int] = None,
+        start_level: int = None,
+        upsampling: str = "linear",
         **kwargs,
     ):
         """Initializer for differentiable microstructure characterisation and reconstruction (DMCR).
@@ -136,6 +139,9 @@ class DMCR:
         self.initial_microstructure = initial_microstructure
         self.minimal_resolution = minimal_resolution if minimal_resolution is not None else limit_to
         self.slice_batch_pixels = slice_batch_pixels
+        self.max_iter_per_level = max_iter_per_level
+        self.start_level = start_level
+        self.upsampling = upsampling
         if seed is not None:
             random.seed(seed)
             np.random.seed(seed)
@@ -316,7 +322,7 @@ class DMCR:
             zoom_factor = (1, zoom, zoom, zoom, 1) if ms.is_3D else (1, zoom, zoom, 1)
         else:
             zoom_factor = tuple(des / cur for des, cur in zip(self.desired_shape_extended, ms.x_shape))
-        return ndimg.zoom(ms.x.numpy(), zoom_factor, order=1)
+        return ndimg.zoom(ms.x.numpy(), zoom_factor, order={"linear": 1, "nearest": 0}[self.upsampling])
 
     def reconstruction_callback(self, n_iter: int, l: float, ms: Microstructure, force_save: int = False):
         """Function to call every iteration for monitoring convergence and storing results. Technically not a callback function."""
@@ -354,8 +360,20 @@ class DMCR:
 
         mg_levels = self._determine_mg_levels(desired_descriptor, desired_shape)
 
+        levels = list(reversed(range(mg_levels)))  # coarse to fine
+        if not levels:
+            raise ValueError(f"minimal_resolution = {self.minimal_resolution} is too large for {desired_shape} pixels")
+        if self.start_level is not None:
+            if self.start_level not in levels:
+                raise ValueError(f"start_level = {self.start_level}, but the multigrid levels are {levels}")
+            levels = levels[levels.index(self.start_level) :]
+        max_iter_per_level = self.max_iter_per_level or [self.max_iter] * len(levels)
+        if len(max_iter_per_level) != len(levels):
+            raise ValueError(f"max_iter_per_level needs {len(levels)} values, for the multigrid levels {levels}")
+
         previous_solution = self.initial_microstructure
-        for mg_level in reversed(range(mg_levels)):
+        for mg_level, max_iter in zip(levels, max_iter_per_level):
+            self.max_iter = max_iter
             self.setup_optimization(desired_shape, mg_levels, previous_solution, mg_level)
 
             last_iter = None

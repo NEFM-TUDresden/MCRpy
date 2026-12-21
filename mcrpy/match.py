@@ -322,6 +322,35 @@ def cli_main():
     parser.add_argument(
         "--seed", type=int, help="Seed of all random numbers. Default is None: different in every run.", default=None
     )
+    parser.add_argument(
+        "--max_iter_per_level",
+        nargs="+",
+        type=int,
+        help="Multigrid reconstruction: max_iter of each level, coarse to fine (list). Default is max_iter for all.",
+        default=None,
+    )
+    parser.add_argument(
+        "--start_level",
+        type=int,
+        help="Multigrid reconstruction: skip the levels coarser than this one, 0 is the finest. Useful to continue "
+        "from an initial microstructure. Default is None: start at the coarsest.",
+        default=None,
+    )
+    parser.add_argument(
+        "--minimal_resolution",
+        type=int,
+        help="Multigrid reconstruction: the coarsest level has at least twice this many pixels per side. Coarser levels "
+        "of the descriptors are not used. Default is limit_to.",
+        default=None,
+    )
+    parser.add_argument(
+        "--upsampling",
+        type=str,
+        help="Multigrid reconstruction: interpolation to the next level. nearest copies pixels, so that no new "
+        "orientations or phase values are created at boundaries.",
+        default="linear",
+        choices=["linear", "nearest"],
+    )
     args = parser.parse_args()
     main(args)
 

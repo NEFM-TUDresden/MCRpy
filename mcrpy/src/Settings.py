@@ -106,6 +106,10 @@ class ReconstructionSettings(CommonSettings, OptimizerSettings, LossSettings, De
     jit_compile: bool = False  # compile loss and gradient with XLA
     slice_batch_pixels: int = 1 * 128 * 128  # 3D: max. pixels evaluated at once, n*h*w for n slices of h x w
     seed: int = None  # of all random numbers, None: different in every run
+    max_iter_per_level: List[int] = None  # multigrid: max_iter of each level, coarse to fine
+    start_level: int = None  # multigrid: skip the coarser levels, 0 is the finest
+    minimal_resolution: int = None  # multigrid: half the pixels per side of the coarsest level, None: limit_to
+    upsampling: str = "linear"  # multigrid: interpolation to the next level, "linear" or "nearest"
 
 
 @dataclass
