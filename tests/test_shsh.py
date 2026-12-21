@@ -52,7 +52,7 @@ class TestPolynomialEncoding(unittest.TestCase):
 class TestSharedEncoding(unittest.TestCase):
     def test_loss(self):
         """Encoding once for all descriptors gives the same loss and gradient as encoding in every descriptor."""
-        descriptors = ["OrientationVariogram", "OrientationVariation"]
+        descriptors = ["OrientationThreePointVariogram", "OrientationVariation"]
         dmcr = build_dmcr(voronoi_quaternions((16, 16)), descriptors, (16, 16))
         self.assertEqual(len({d.encoding_key for d in dmcr.descriptors}), 1)
         shared = dmcr.opt.call_loss(dmcr.ms)

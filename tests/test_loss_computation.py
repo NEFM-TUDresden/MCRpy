@@ -12,7 +12,7 @@ from helpers import build_dmcr, relative_error, voronoi, voronoi_quaternions
 SHAPE_2D, SHAPE_3D = (32, 32), (16, 16, 16)
 QUATERNIONS = voronoi_quaternions(SHAPE_2D)
 PHASES = voronoi(SHAPE_2D) % 2
-ORIENTATION_DESCRIPTORS = ["OrientationVariogram", "OrientationVariation"]
+ORIENTATION_DESCRIPTORS = ["OrientationThreePointVariogram", "OrientationVariation"]
 PHASE_DESCRIPTORS = ["Correlations", "Variation"]
 
 
