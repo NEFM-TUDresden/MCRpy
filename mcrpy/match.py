@@ -244,9 +244,15 @@ def cli_main():
         "--no_lbfgs_bounds",
         dest="lbfgs_bounds",
         action="store_false",
-        help="LBFGSB without the bounds [-1, 1] for orientations and [0, 1] for phases.",
+        help="LBFGSB and LBFGSGPU without the bounds [-1, 1] for orientations and [0, 1] for phases.",
     )
     parser.set_defaults(lbfgs_bounds=True)
+    parser.add_argument(
+        "--lbfgs_memory",
+        type=int,
+        help="LBFGSGPU: number of previous steps used to approximate the curvature. Lower it to save GPU memory.",
+        default=10,
+    )
     parser.add_argument("--max_iter", type=int, help="Maximum number of iterations.", default=500)
     parser.add_argument("--ori_repr", type=str, help="Orientation representation.", default="Rodrigues")
     parser.add_argument(
