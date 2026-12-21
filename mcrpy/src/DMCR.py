@@ -75,6 +75,7 @@ class DMCR:
         initial_microstructure: Microstructure = None,
         ori_repr: str = None,
         full_3d: bool = False,
+        slice_batch_pixels: int = 1 * 128 * 128,
         **kwargs,
     ):
         """Initializer for differentiable microstructure characterisation and reconstruction (DMCR).
@@ -130,6 +131,7 @@ class DMCR:
         self.full_3d = full_3d
         self.initial_microstructure = initial_microstructure
         self.minimal_resolution = minimal_resolution if minimal_resolution is not None else limit_to
+        self.slice_batch_pixels = slice_batch_pixels
         tf.keras.backend.set_floatx("float64")
         self.kwargs = kwargs
         self.convergence_data = {"raw_data": [], "line_data": [], "scatter_data": []}
@@ -477,6 +479,7 @@ class DMCR:
                 greedy=self.greedy,
                 batch_size=self.batch_size,
                 full_3d=self.full_3d,
+                slice_batch_pixels=self.slice_batch_pixels,
             )
         )
 

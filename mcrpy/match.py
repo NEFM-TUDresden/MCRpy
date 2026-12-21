@@ -283,6 +283,13 @@ def cli_main():
         help="Batch size for greedy optimization in 3D, ie how many slices are considered per step",
         default=1,
     )
+    parser.add_argument(
+        "--slice_batch_pixels",
+        type=int,
+        help="3D: maximum number of pixels evaluated at once. For n slices of h x w pixels use n*h*w. "
+        "Increase it if your hardware allows, lower it to save memory.",
+        default=1 * 128 * 128,
+    )
     args = parser.parse_args()
     main(args)
 

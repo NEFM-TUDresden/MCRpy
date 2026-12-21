@@ -60,6 +60,7 @@ def make_3d_gradients(
     because of memory issues, but swaps the gradient and the sum over all
     slices in order to copmute the gradient as a sum of gradients of slice-
     wise loss functions.
+    Reference implementation for make_3d_gradients_in_graph.
     """
     anisotropic = isinstance(loss_function, (tuple, list))
 
@@ -84,6 +85,68 @@ def make_3d_gradients(
         return total_loss, [grads]
 
     return repetitive_gradient_accumulation
+
+
+def make_3d_gradients_in_graph(
+    loss_function: Union[callable, List[callable], Tuple[callable]],
+    ori_repr: type = None,
+    slice_batch_pixels: int = 1 * 128 * 128,
+) -> callable:
+    """Same loss and gradient as make_3d_gradients, computed in a single graph. Per direction, the slices are
+    brought to the leading axis and evaluated in vectorized batches of at most slice_batch_pixels pixels.
+    """
+    anisotropic = isinstance(loss_function, (tuple, list))
+    wrap = ori_repr if ori_repr is not None else (lambda x: x)
+
+    def direction(use_loss: callable, slices: tf.Tensor):
+        """Sum of the losses of the slices (n, h, w, c) and its gradient."""
+
+        def one_slice(s):
+            s = s[None]
+            with tf.GradientTape() as tape:
+                tape.watch(s)
+                loss = use_loss(wrap(s))
+            return loss, tape.gradient(loss, s)[0]
+
+        n_slices, h, w, _ = slices.shape
+        max_batch = min(max(1, slice_batch_pixels // (h * w)), n_slices)
+        batch = max(b for b in range(1, max_batch + 1) if n_slices % b == 0)
+        n_batches = n_slices // batch
+        batches = tf.reshape(slices, [n_batches, batch, *slices.shape[1:]])
+
+        def body(i, total, grads):
+            if batch == 1:
+                loss, grad = one_slice(batches[i][0])
+                grad = grad[None]
+            else:
+                loss, grad = tf.vectorized_map(one_slice, batches[i], fallback_to_while_loop=False)
+            return i + 1, total + tf.reduce_sum(loss), grads.write(i, grad)
+
+        _, total, grads = tf.while_loop(
+            lambda i, *_: i < n_batches,
+            body,
+            (tf.constant(0), tf.constant(0.0, tf.float64), tf.TensorArray(tf.float64, size=n_batches)),
+            parallel_iterations=1,
+        )
+        return total, tf.reshape(grads.stack(), slices.shape)
+
+    @tf.function
+    def value_and_gradient(x: tf.Tensor):
+        total_loss = tf.constant(0.0, tf.float64)
+        total_grads = tf.zeros_like(x)
+        for spatial_dim in range(3):
+            use_loss = loss_function[spatial_dim] if anisotropic else loss_function
+            perm = [spatial_dim] + [d for d in range(3) if d != spatial_dim] + [3]
+            loss, grads = direction(use_loss, tf.transpose(x[0], perm))
+            total_loss += loss
+            total_grads += tf.transpose(grads, np.argsort(perm))[None]
+        return total_loss, total_grads
+
+    def gradient_computation(ms: Microstructure):
+        loss, grads = value_and_gradient(ms.x)
+        return loss, [grads]
+
+    return gradient_computation
 
 
 def make_3d_gradients_greedy(
@@ -176,10 +239,12 @@ def make_call_loss(
     greedy: bool = False,
     batch_size: int = 1,
     full_3d: bool = False,
+    slice_batch_pixels: int = 1 * 128 * 128,
 ) -> callable:  # sourcery skip: remove-redundant-if
     """Make and return a function that computes the loss_function and
     possibly the gradient given a Microstructure.
     """
+    ori_repr = ms.ori_repr if ms.has_orientations else None
     ms_is_3d = ms.is_3D
     ms_is_2d = not ms_is_3d
     if full_3d:
@@ -199,6 +264,6 @@ def make_call_loss(
         if greedy:
             return make_3d_gradients_greedy(loss_function, ms.shape, batch_size=batch_size)
         else:
-            return make_3d_gradients(loss_function, ms.shape)
+            return make_3d_gradients_in_graph(loss_function, ori_repr, slice_batch_pixels)
     else:
         raise ValueError("Desired shape must be 2D or 3D")

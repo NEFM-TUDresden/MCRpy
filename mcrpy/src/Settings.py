@@ -94,6 +94,7 @@ class ReconstructionSettings(CommonSettings, OptimizerSettings, LossSettings, De
     greedy: bool = False
     batch_size: float = 1
     profile: bool = False
+    slice_batch_pixels: int = 1 * 128 * 128  # 3D: max. pixels evaluated at once, n*h*w for n slices of h x w
 
 
 @dataclass
