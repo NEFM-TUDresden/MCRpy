@@ -121,7 +121,11 @@ def main(args):
     microstructure_filenames = fileutils.copy_ms_to_target(settings.target_folder, settings)
     microstructures = [
         Microstructure.from_npy(
-            microstructure_filename, use_multiphase=settings.use_multiphase, trainable=False, ori_repr=settings.ori_repr
+            microstructure_filename,
+            use_multiphase=settings.use_multiphase,
+            trainable=False,
+            ori_repr=settings.ori_repr,
+            symmetry=settings.symmetry,
         )
         for microstructure_filename in microstructure_filenames
     ]

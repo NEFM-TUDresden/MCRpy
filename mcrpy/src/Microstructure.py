@@ -15,7 +15,7 @@ from contextlib import suppress
 from mcrpy.orientation import Orientation, Rodrigues, Euler
 from mcrpy.orientation.Classes import classes
 from mcrpy.src.IndicatorFunction import IndicatorFunction
-from mcrpy.src.Symmetry import Symmetry, Cubic
+from mcrpy.src.Symmetry import Symmetry, Cubic, symmetries
 
 LOADED_GRIDTOVTK = False
 with suppress(Exception):
@@ -187,14 +187,25 @@ class Microstructure:
         return ms
 
     @classmethod
-    def from_npy(cls, filename: str, use_multiphase: bool = False, trainable: bool = True, ori_repr: str = "Rodrigues"):
+    def from_npy(
+        cls,
+        filename: str,
+        use_multiphase: bool = False,
+        trainable: bool = True,
+        ori_repr: str = "Rodrigues",
+        symmetry: Union[str, Symmetry] = None,
+    ):
         """Load a Microstructure from a numpy-array stored in a npy-file by loading the array
         and calling the constructor on it. The arguments use_multiphase and trainable are
         passed to the Microstructure constructor, so please refer to the class documentation
-        for their meaning.
+        for their meaning. symmetry is the crystal symmetry or its name, None means cubic.
         """
+        if symmetry is None:
+            symmetry = Cubic
+        elif isinstance(symmetry, str):
+            symmetry = symmetries[symmetry]
         array = np.load(filename)
-        return cls(array, use_multiphase=use_multiphase, trainable=trainable, ori_repr=ori_repr)
+        return cls(array, use_multiphase=use_multiphase, trainable=trainable, ori_repr=ori_repr, symmetry=symmetry)
 
     def save(self, filename: str):
         logging.info(f"saving microstructure to {filename}")

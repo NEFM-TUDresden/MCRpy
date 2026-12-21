@@ -117,7 +117,10 @@ def prepare_reconstruction(args):
         None
         if args.initial_microstructure_file is None
         else Microstructure.from_npy(
-            args.initial_microstructure_file, use_multiphase=args.use_multiphase, ori_repr=args.ori_repr
+            args.initial_microstructure_file,
+            use_multiphase=args.use_multiphase,
+            ori_repr=args.ori_repr,
+            symmetry=args.symmetry,
         )
     )
     del args.initial_microstructure_file

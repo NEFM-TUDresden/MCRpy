@@ -61,7 +61,10 @@ def main(args: argparse.Namespace):
     log.setup_logging(settings.target_folder, settings)
     microstructure_filename = fileutils.copy_ms_to_target(settings.target_folder, settings)[0]
     microstructure = Microstructure.from_npy(
-        microstructure_filename, use_multiphase=settings.use_multiphase, ori_repr=settings.ori_repr
+        microstructure_filename,
+        use_multiphase=settings.use_multiphase,
+        ori_repr=settings.ori_repr,
+        symmetry=settings.symmetry,
     )
 
     # run matching
@@ -111,7 +114,10 @@ def extract_args(args):
         None
         if args.initial_microstructure_file is None
         else Microstructure.from_npy(
-            args.initial_microstructure_file, use_multiphase=args.use_multiphase, ori_repr=args.ori_repr
+            args.initial_microstructure_file,
+            use_multiphase=args.use_multiphase,
+            ori_repr=args.ori_repr,
+            symmetry=args.symmetry,
         )
     )
     del args.initial_microstructure_file

@@ -191,14 +191,14 @@ def main(args):
             save_as = f"{save_as[:-7]}_D.png"
     elif args.infile.endswith(".npy"):
         save_as = f"{save_as[:-4]}_MS.png" if save_as else None
-        data = Microstructure.from_npy(args.infile, ori_repr=args.ori_repr)
+        data = Microstructure.from_npy(args.infile, ori_repr=args.ori_repr, symmetry=args.symmetry)
     else:
         raise NotImplementedError("Filetype not supported")
 
     if args.original_ms is not None:
         if not os.path.isfile(args.original_ms):
             raise ValueError("Provided original_ms {original_ms}, but file does not exist.")
-        args.original_ms = Microstructure.from_npy(args.original_ms, ori_repr=args.ori_repr)
+        args.original_ms = Microstructure.from_npy(args.original_ms, ori_repr=args.ori_repr, symmetry=args.symmetry)
 
     view(
         data,
