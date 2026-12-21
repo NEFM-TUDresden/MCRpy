@@ -8,19 +8,25 @@ from mcrpy.descriptors.FFTCorrelations import FFTCorrelations
 
 
 class TestCorrelationsNonPeriodic(unittest.TestCase):
-    def test_one_period(self):
-        """For a periodic field f (h x w), the non-periodic descriptor of f tiled to (h + L - 1) x (w + 2 L) has
-        exactly h x w valid positions, one full period, so it equals the periodic descriptor of f."""
+    def test_brute_force(self):
+        """The mean over the pixels x for which x + r lies inside the image for every lag r, also for the smallest
+        multigrid level (width 2 L)."""
+
+        def threshold(x):
+            low, high, y = (1 / (1 + np.exp(-10 * (v - 0.75))) for v in (0, 1, x))
+            return (y - low) / (high - low)
+
         rng = np.random.default_rng(0)
-        h, w, L = 24, 20, 6
-        f = (rng.random((h, w)) < 0.3).astype(np.float64)
-        f = 0.5 * (f + np.roll(f, 1, 0))
-        big = np.tile(f, (3, 3))[: h + L - 1, : w + 2 * L]
-        periodic = Correlations.make_singlephase_descriptor(desired_shape_2d=(h, w), limit_to=L, periodic=True)
-        non_periodic = Correlations.make_singlephase_descriptor(desired_shape_2d=big.shape, limit_to=L, periodic=False)
-        expected = periodic(tf.constant(f[None, :, :, None])).numpy()
-        result = non_periodic(tf.constant(big[None, :, :, None])).numpy()
-        self.assertLess(np.abs(result - expected).max(), 1e-12)
+        L = 5
+        lags = [(i, j) for i in range(L) for j in range(L)] + [(i, -j) for i in range(1, L) for j in range(1, L)]
+        for h, w in ((22, 18), (2 * L, 2 * L)):
+            f = rng.random((h, w))
+            rows, cols = np.arange(h - L + 1)[:, None], np.arange(L - 1, w - L + 1)
+            maps = [threshold(0.5 * (f[rows, cols] + f[rows + i, cols + j])).ravel() for i, j in lags]
+            expected = np.array(maps) @ np.transpose(maps) / len(maps[0])
+            descriptor = Correlations.make_singlephase_descriptor(desired_shape_2d=(h, w), limit_to=L, periodic=False)
+            result = descriptor(tf.constant(f[None, :, :, None])).numpy()
+            self.assertLess(np.abs(result - expected).max(), 1e-7, (h, w))  # the threshold constants are float32
 
 
 class TestFFTCorrelationsNonPeriodic(unittest.TestCase):

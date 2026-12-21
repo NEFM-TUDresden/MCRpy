@@ -182,7 +182,7 @@ def make_3d_gradients_greedy(
         total_loss = 0
         for spatial_dim in range(3):
             use_loss = loss_function[spatial_dim] if anisotropic else loss_function
-            n_slices = batch_size if batch_size >= 1 else int(ms.spatial_shape[spatial_dim] * batch_size)
+            n_slices = int(batch_size) if batch_size >= 1 else int(ms.spatial_shape[spatial_dim] * batch_size)
             slice_indices = tf.cast(
                 tf.random.uniform([n_slices], minval=0, maxval=ms.spatial_shape[spatial_dim]), tf.int32
             )

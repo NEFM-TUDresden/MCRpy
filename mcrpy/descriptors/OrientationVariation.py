@@ -54,9 +54,7 @@ class OrientationVariation(OrientationDescriptor):
 
         @functions.function
         def model(x: tf.Tensor) -> tf.Tensor:
-            all_distributions = [
-                periodic_variation(x[:, :, :, i]) for i in range(cls.orientation_representation_dimension)
-            ]
+            all_distributions = [periodic_variation(x[:, :, :, i]) for i in range(x.shape[-1])]
             return tf.concat(all_distributions, 0)
 
         return model

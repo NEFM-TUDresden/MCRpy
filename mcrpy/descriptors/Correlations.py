@@ -51,6 +51,7 @@ class Correlations(PhaseDescriptor):
         H, W = desired_shape_2d
         H_conv = limit_to
         W_conv = limit_to
+        assert periodic or W >= 2 * W_conv - 1, "The lags are larger than the microstructure, choose a smaller limit_to"
         z_lower_bound = tf.cast(
             1.0 / (1.0 + tf.math.exp(-((0.0 - l_threshold_value) * threshold_steepness))), dtype=tf.float64
         )
@@ -158,9 +159,13 @@ class Correlations(PhaseDescriptor):
         def model(mg_input):
             img_tiled = tile_img(mg_input) if periodic else mg_input
             img_convolved = tf.nn.conv2d(img_tiled, filters=filters, strides=[1, 1, 1, 1], padding="VALID")
-            img_convolved_fixed = fix_ensemble_shift(img_convolved)
-            if not periodic:
-                img_convolved_fixed = img_convolved_fixed[:, :, : -(W_conv + 1), :]
+            if periodic:
+                img_convolved_fixed = fix_ensemble_shift(img_convolved)
+            else:  # only the pixels for which all lags lie inside the image
+                n_cols = img_convolved.shape[2] - W_conv + 1
+                positives = img_convolved[:, :, W_conv - 1 :, : H_conv * W_conv]
+                negatives = img_convolved[:, :, :n_cols, H_conv * W_conv :]
+                img_convolved_fixed = tf.concat([positives, negatives], 3)
             img_thresholded = tf.nn.sigmoid((img_convolved_fixed - l_threshold_value) * threshold_steepness) * a + b
             mg_gram = l_gram_function(img_thresholded)
             return mg_gram
