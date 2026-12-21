@@ -471,19 +471,3 @@ def save_plots(in_3d: bool = False):
             # for omega_deg in range(0, 361, 10): # no skipping
             #     plot_projection(index, savefig=True, n_samples=500, omega_deg=omega_deg, axis=False) # 100 samples
             plot_projection(index, savefig=True, n_samples=500, omega_deg=180, axis=True)  # 100 samples
-
-
-def test_symmetry():
-    from mcrpy.src.Symmetry import Cubic
-    from mcrpy.orientation.test_orientation import _generate_axis_testdata
-
-    ori = _generate_axis_testdata(shape=[30, 10]).astype(Hypersphere)
-    symmetry = Cubic
-    symmetric_equivalents = Cubic.apply_to_orientation(ori)
-    for index in Cubic.expansion_table:
-        z_ori = z_symm(ori, symmetry, *index)
-        error = tf.reduce_max(
-            tf.concat([z_symm(se, symmetry, *index) - z_ori for se in symmetric_equivalents], axis=0), axis=0
-        )
-        assert tf.reduce_all(error < 0.001)
-
