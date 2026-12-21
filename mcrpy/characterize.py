@@ -260,14 +260,20 @@ def cli_main():
     )
     parser.add_argument("--slice_mode", type=str, help="Average or sample slices?", default="average")
     parser.add_argument("--ori_repr", type=str, help="Orientation representation.", default="Rodrigues")
-    parser.add_argument("--n_shsh_terms", type=int, help="Number of expansion terms in SHSH.", default=9)
+    parser.add_argument(
+        "--n_shsh_terms",
+        type=int,
+        help="Number of expansion terms in SHSH. Complete orders: 9 or 22 for cubic, 5, 14 or 40 for hexagonal and "
+        "5, 23, 34 or 60 for tetragonal symmetry.",
+        default=9,
+    )
     parser.add_argument(
         "--information", type=str, help="Information that is added to files that are written.", default=None
     )
     parser.add_argument(
         "--symmetry",
         type=str,
-        help="Symmetry of the microstructure if orientations are considered. Default is None.",
+        help="Crystal symmetry if orientations are considered: cubic, hexagonal or tetragonal. Default is None.",
         default=None,
     )
     parser.add_argument("--logfile_name", type=str, help="Name of logfile w/o extension.", default="logfile")

@@ -665,7 +665,7 @@ def call_main():
     group_vie_opt.add_argument(
         "--symmetry",
         type=str,
-        help="Symmetry of the microstructure if orientations are considered. Default is None.",
+        help="Crystal symmetry if orientations are considered: cubic, hexagonal or tetragonal. Default is None.",
         default=None,
         gooey_options=GOOEY_OPTIONS,
     )

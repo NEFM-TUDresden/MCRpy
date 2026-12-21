@@ -242,7 +242,13 @@ def cli_main():
     )
     parser.add_argument("--max_iter", type=int, help="Maximum number of iterations.", default=500)
     parser.add_argument("--ori_repr", type=str, help="Orientation representation.", default="Rodrigues")
-    parser.add_argument("--n_shsh_terms", type=int, help="Number of expansion terms in SHSH.", default=9)
+    parser.add_argument(
+        "--n_shsh_terms",
+        type=int,
+        help="Number of expansion terms in SHSH. Complete orders: 9 or 22 for cubic, 5, 14 or 40 for hexagonal and "
+        "5, 23, 34 or 60 for tetragonal symmetry.",
+        default=9,
+    )
     parser.add_argument("--convergence_data_steps", type=int, help="Each x steps write data", default=10)
     parser.add_argument("--outfile_data_steps", type=int, help="Each x steps write data to disk", default=None)
     parser.add_argument("--add_dimension", type=int, help="Add dimension. Value in pixels or None", default=None)
@@ -255,7 +261,7 @@ def cli_main():
     parser.add_argument(
         "--symmetry",
         type=str,
-        help="Symmetry of the microstructure if orientations are considered. Default is None.",
+        help="Crystal symmetry if orientations are considered: cubic, hexagonal or tetragonal. Default is None.",
         default=None,
     )
     parser.add_argument(

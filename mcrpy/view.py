@@ -236,7 +236,7 @@ def cli_main():
     parser.add_argument(
         "--symmetry",
         type=str,
-        help="Symmetry of the microstructure if orientations are considered. Default is None.",
+        help="Crystal symmetry if orientations are considered: cubic, hexagonal or tetragonal. Default is None.",
         default=None,
     )
     parser.add_argument("--logfile_name", type=str, default="logfile")
