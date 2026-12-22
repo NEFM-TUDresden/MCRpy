@@ -55,7 +55,9 @@ Extensibility is a central advantage of MCRpy. If you want to define your own de
 This will also download the example images and microstructures.
 
 ```bash
-git clone https://github.com/NEFM-TUDresden/MCRpy.git ; pip install -e . 
+git clone https://github.com/NEFM-TUDresden/MCRpy.git
+cd MCRpy
+pip install -e .
 ```
 
 ### For HPC
@@ -103,7 +105,7 @@ When you choose the match action on the left, all possible options are presented
 
 We choose the following settings:
 - descriptor_types: Correlations, Variation
-- descriptor_weights: 1, 100
+- descriptor_weights: 1, 10
 - limit_to: 8
 - use_multiphase: False
 - add_dimension: 64
@@ -123,13 +125,13 @@ For three-point correlations, only the subset of two-point correlations are plot
 The variation is plotted by a bar plot (not shown here).
 You can view the plots interactively or have them saved with the `savefig` option.
 
-The reconstruction results is saved as `last_frame.npy`. 
+The reconstruction results is saved as `*_reconstructed.npy`. 
 Because it is 3D, it can not be displayed directly by MCRpy but is exported to paraview.
 This requires `savefig` to be set to `True`.
 
 <p align="center"><img src="images/mcrpy_last_frame.png" height="400" alt="Example for viewing MS"> </img></p>
 
-If you browse to the `convergence_data.pickle` file, you get an interactive display of the convergence data:
+If you browse to the `*_convergence_data.pickle` file, you get an interactive display of the convergence data:
 
 <p align="center"><img src="images/mcrpy_convergence.png" height="400" alt="MCRpy convergence"> </img></p>
 
@@ -147,20 +149,20 @@ The most efficient way to use MCRpy is probably by the command line interface, a
 
 ```bash
 mcrpy_match --microstructure_filename example_microstructures/pymks_ms_64x64_1.npy \
-         --descriptor_types Correlations Variation --descriptor_weights 1 100 \
-         --add_dimension 64 --no_multiphase --limit_to 8
+         --descriptor_types Correlations Variation --descriptor_weights 1 10 \
+         --add_dimension 64 --limit_to 8
 ```
 
 Note that all settings have the same name as in the GUI.
 
 You can automate this in loops very simply to reconstruct multiple microstructures. The index `i` is passed to the `--information` argument to have it added to all filenames, so the files don't override each other.
 ```bash
-mcrpy_characterize --microstructure_filenames ms_slice.npy --limit_to 8 --descriptor_types Correlations Variation
+mcrpy_characterize --microstructure_filenames example_microstructures/pymks_ms_64x64_1.npy --limit_to 8 --descriptor_types Correlations Variation
 for i in {1..9} 
 do
-    mcrpy_reconstruct --descriptor_filename results/ms_slice_characterization.pickle \
-        --extent_x 64 --extent_y 64 --extent_z 64 --limit_to 8 --information ${i} \ 
-        --descriptor_types Correlations Variation --descriptor_weights 1 100
+    mcrpy_reconstruct --descriptor_filename results/pymks_ms_64x64_1_characterization.pickle \
+        --extent_x 64 --extent_y 64 --extent_z 64 --limit_to 8 --information ${i} \
+        --descriptor_types Correlations Variation --descriptor_weights 1 10
 done
 ```
 
@@ -173,15 +175,14 @@ import mcrpy
 # define settings
 limit_to = 8
 descriptor_types = ['Correlations', 'Variation']
-descriptor_weights = [1.0, 10.0]
 characterization_settings = mcrpy.CharacterizationSettings(descriptor_types=descriptor_types, 
     limit_to=limit_to)
 reconstruction_settings = mcrpy.ReconstructionSettings(descriptor_types=descriptor_types, 
-    descriptor_weights=descriptor_weights, limit_to=limit_to, use_multigrid_reconstruction=True)
+    limit_to=limit_to, use_multigrid_reconstruction=True)
 
 # load microstructures
-ms_from = mcrpy.load('microstructures/ms_slice_isotropic.npy')
-ms_to = mcrpy.load('microstructures/ms_slice_elongated.npy')
+ms_from = mcrpy.load('example_microstructures/pymks_ms_64x64_1.npy')
+ms_to = mcrpy.load('example_microstructures/pymks_ms_64x64_3.npy')
 
 # characterize microstructures
 descriptor_isotropic = mcrpy.characterize(ms_from, characterization_settings)
@@ -200,7 +201,7 @@ for i, interpolated_descriptor in enumerate(d_inter):
         settings=reconstruction_settings)
     mcrpy.view(convergence_data)
     smoothed_ms = mcrpy.smooth(ms)
-    mcrpy.save_microstructure(f'ms_interpolated_{i}.npy', smoothed_ms)
+    smoothed_ms.save(f'ms_interpolated_{i}.npy')
 ```
 
 ## Examples
@@ -227,7 +228,7 @@ Do the same thing in 3D. Here, you need to include the variation to the descript
 ```bash
 mcrpy_match --microstructure_filename example_microstructures/pymks_ms_64x64_1.npy \
                 --limit_to 8 --descriptor_types Correlations Variation \
-                --descriptor_weights 1 100 --add_dimension 64 \
+                --descriptor_weights 1 10 --add_dimension 64 \
                 --use_multigrid_reconstruction
 ```
 
@@ -236,7 +237,7 @@ Do the same thing using also with Gram matrices as descriptors. For Gram matrice
 ```bash
 mcrpy_match --microstructure_filename example_microstructures/pymks_ms_64x64_1.npy \
                 --descriptor_types Correlations Variation GramMatrices \
-                --descriptor_weights 1 100 1 --limit_to 16 \
+                --descriptor_weights 1 2 200 --limit_to 16 \
                 --add_dimension 64 --use_multigrid_reconstruction
 ```
 
@@ -250,9 +251,9 @@ mcrpy_characterize --microstructure_filenames example_microstructures/pymks_ms_6
 And then reconstruct later:
 
 ```bash
-mcrpy_reconstruct --descriptor_filename results/pymks_ms_64x64_2_characterization.npy \
+mcrpy_reconstruct --descriptor_filename results/pymks_ms_64x64_2_characterization.pickle \
                         --descriptor_types Correlations Variation GramMatrices \
-                        --descriptor_weights 1 100 1 \
+                        --descriptor_weights 1 2 200 \
                         --extent_x 64 --extent_y 64 --extent_z 64 \
                         --limit_to 16 --use_multigrid_reconstruction
 ```
@@ -261,47 +262,47 @@ You can view the original and reconstructed microstructure:
 
 ```bash
 mcrpy_view example_microstructures/pymks_ms_64x64_2.npy
-mcrpy_view results/last_frame.npy
+mcrpy_view results/pymks_ms_64x64_2_reconstructed.npy
 ```
 
 If the microstructure is 3D, then you cannot directly view it, but you can add the savefig-keyword to export it to paraview.
 
 ```bash
-mcrpy_view results/last_frame.npy --savefig
+mcrpy_view results/pymks_ms_64x64_2_reconstructed.npy --savefig
 ```
 
 And to view the convergence data:
 
 ```bash
-mcrpy_view results/convergence_data.pickle
+mcrpy_view results/pymks_ms_64x64_2_convergence_data.pickle
 ```
 
 ### Single-phase vs multi-phase
 The multiphase setting is activated for the characterization by default, but deactivated for the reconstruction due to performance issues.
 It can be deactivated for the characterization by `--no_multiphase` and activated for the reconstructton by `--use_multiphase`. 
 For structures with more than 2 phases, like the composite example given in the `example_microstructures`, it needs to be activated, otherwise you can switch it off.
-If you use `--no_multiphase`, MCRpy will not use an indicator function for every phase, but only for phase `1`.
+Without multiphase, MCRpy will not use an indicator function for every phase, but only for phase `1`.
 This is more memory-efficient but can sometimes be ill-conditioned. 
 For example, `alloy_resized_s.npy` has the grain boundaries marked as `0` and the rest as `1`, so if no multiphase is used, the reconstruction has to be carried out only based on the grains.
 The following will fail:
 
 ```bash
 mcrpy_match --microstructure_filename example_microstructures/alloy_resized_s.npy \
-                --descriptor_types Correlations --no_multiphase
+                --descriptor_types Correlations
 ```
 
 The second example, `alloy_inverted_s.npy` has phases `0` and `1` swapped and can be reconstructed easily:
 
 ```bash
 mcrpy_match --microstructure_filename example_microstructures/alloy_inverted_s.npy \
-                --descriptor_types Correlations --no_multiphase
+                --descriptor_types Correlations
 ```
 
 So it would make sense to use multiphase to just describe both phases and be safe, right?
 
 ```bash
 mcrpy_match --microstructure_filename example_microstructures/alloy_resized_s.npy \
-                --descriptor_types Correlations
+                --descriptor_types Correlations --use_multiphase
 ```
 
 It turns out that this performs ok, but worse than single phase on the inverted structure for numerical reasons. For multiphase structures, the condition that the sum over all indicator functions should equal `1` at each pixel is only implemented by a penalty method currently, so it is not fulfilled exactly and high weights (`phase_sum_multiplier`) lead to numerical problems.
@@ -322,8 +323,8 @@ mcrpy_match --microstructure_filename example_microstructures/ebsd_128x128_Cubic
 ```
 
 ### Multigrid
-There are two settings, `use_multigrid_descriptors` and `use_multigrid_reconstruction`:
-- `use_multigrid_descriptors` refers to a reduced descriptor accuracy for long-range information, similar to a feature pyramid, and is described in [this paper](https://www.sciencedirect.com/science/article/abs/pii/S0927025621001804). It applies to characterization and reconstruction.
+There are two settings, `use_multigrid_descriptor` and `use_multigrid_reconstruction`:
+- `use_multigrid_descriptor` refers to a reduced descriptor accuracy for long-range information, similar to a feature pyramid, and is described in [this paper](https://www.sciencedirect.com/science/article/abs/pii/S0927025621001804). It applies to characterization and reconstruction.
 - `use_multigrid_reconstruction` applies to reconstruction only and requires multigrid descriptors. Here, MCRpy first reconstructs downsampled versions of the structure (recursively). The recursion depth is limited by `2 * limit_to`. For example, for a `128x128` structure and `limit_to = 16`, MCRpy first reconstructs `32x32`, then `64x64` and finally `128x128`, always using the coarse solution as initialization. The advantage is that `max_iter` can be reduced. Also, it is especially important in 3D and for high-resolution structures to "get started".
 
 The convergence curve below comes from the following command:
@@ -331,7 +332,7 @@ The convergence curve below comes from the following command:
 ```bash
 mcrpy_match --microstructure_filename example_microstructures/alloy_inverted_s.npy \
                 --descriptor_types Correlations \
-                --no_multiphase --use_multigrid_reconstruction
+                --use_multigrid_reconstruction
 ```
 
 <p align="center"><img src="images/mcrpy_mg.png" height="400" alt="MCRpy convergence"> </img></p>
@@ -347,7 +348,7 @@ mcrpy_match --microstructure_filename example_microstructures/copolymer_resized_
 <p align="center"><img src="images/mcrpy_copolymer.png" height="400" alt="Copolymer example"> </img></p>
 
 ### Descriptor weights
-The `--descriptor_weights` set the weight for each descriptor in the loss function. The default is `1` for each descriptor.
+The `--descriptor_weights` set the weight for each descriptor in the loss function. The default is `1` for each descriptor. MCRpy divides each weight by the norm of the desired descriptor, so that the weights only set the importance of the descriptors.
 In 3D, it is important that the `Variation` has a sufficiently high weight.
 Also, it is important to know that descriptors are computed and prescribed on each slice separately.
 For example, **in 2D**, if you do `--descriptor_types Correlations VolumeFractions --descriptor_weights 1 100`, i.e. weight the `VolumeFractions` 100 times higher than the `Correlations`, this does the same as `--descriptor_types Correlations --descriptor_weights 1`, since the information of the `VolumeFractions` is already included in the `Correlations`.
