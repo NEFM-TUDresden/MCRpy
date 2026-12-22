@@ -19,7 +19,7 @@ setup(
         "numpy>=1.20.1",
         "tensorflow>=2.7.1",
         "matplotlib>=3.3.4",
-        "scipy>=1.6.2",
+        "scipy>=1.12",  # LBFGSGPU
         "pyevtk",
         # "gooey",
     ],
