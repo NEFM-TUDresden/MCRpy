@@ -1,4 +1,4 @@
-# MCRpy 
+# MCRpy
 
 <p align="center"><img src="images/MCRpy-logo_png.png" height="150" alt="MCRpy logo"> </img></p>
 
@@ -10,49 +10,40 @@ Microstructure characterization and reconstruction (MCR) is an emerging field of
 2. create a set of similar microstructures given one realization, and
 3. create smooth transitions between given microstructures by interpolating and sampling in the descriptor space.
 
-MCRpy provides a simple way to characterize a microstructure with a set of descriptors and to reconstruct new microstructures **given these descriptors**.
+MCRpy provides a simple way to characterize a microstructure with a set of descriptors and to reconstruct new microstructures **given these descriptors**. A microstructure can consist of phases or, like an EBSD map, of crystallographic orientations.
 
 A key feature of MCRpy is its modularity and extensibility: You can combine **any** descriptors in **any** loss function and use **any** optimizer to solve the emerging optimization problem.
 
 <p align="center"><img src="images/schema.png" height="200" alt="MCRpy schema"> </img></p>
 
-**Contents**:  
-[1) Installation](#installation)  
-&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;[a) Simple install](#simple-install)  
-&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;[b) Editable install](#editable-install)  
-&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;[c) HPC install](#for-hpc)  
-[2) Dependencies](#dependencies)  
-[3) Getting started](#getting-started)  
-&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;[a) Graphical user interface](#mcrpy-graphical-user-interface)  
-&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;[b) Command line interface](#mcrpy-command-line-interface)  
-&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;[c) Python package](#mcrpy-as-a-python-package)  
-[4) Examples](#examples)  
-&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;[a) Quick start](#quick-start)  
-&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;[b) Single-phase vs multi-phase](#single-phase-vs-multi-phase)  
-&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;[c) Orientation](#orientation)  
-&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;[d) Multigrid](#multigrid)  
-&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;[e) Descriptors](#descriptors)  
-&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;[f) Descriptor weights](#descriptor-weights)  
-[5) Extending MCRpy by plugins](#extending-mcrpy-by-plugins)  
-[6) Related projects](#related-projects)  
-[7) Information](#information)  
-[8) License](#license)
-
+**Contents**:\
+[1) Installation](#installation)\
+[2) Dependencies](#dependencies)\
+[3) Getting started](#getting-started)\
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;[a) Command line interface](#command-line-interface)\
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;[b) Python package](#python-package)\
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;[c) Graphical user interface](#graphical-user-interface)\
+[4) Quick start](#quick-start)\
+[5) Viewing results](#viewing-results)\
+[6) Examples](#examples)\
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;[a) From 2D to 3D](#from-2d-to-3d)\
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;[b) Single-phase vs multi-phase](#single-phase-vs-multi-phase)\
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;[c) Descriptors](#descriptors)\
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;[d) Descriptor weights](#descriptor-weights)\
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;[e) Multigrid](#multigrid)\
+[7) Orientation microstructures](#orientation-microstructures)\
+[8) Descriptors, optimizers and losses](#descriptors-optimizers-and-losses)\
+[9) Extending MCRpy by plugins](#extending-mcrpy-by-plugins)\
+[10) Related projects](#related-projects)\
+[11) Information](#information)\
+[12) License](#license)
 
 ## Installation
 
-### Simple install
-To quickly get started, just install via pip using 
-
-```bash 
-pip install mcrpy
-```
-
-But beware that this does not install the latest version from GitHub and it does not allow to edit the Code and add plugins. We therefore recommend the editable install.
-
 ### Editable install
-Extensibility is a central advantage of MCRpy. If you want to define your own descriptors and use them for reconstruction, you need an editable install (note the dot at the end). 
-This will also download the example images and microstructures.
+
+Extensibility is a central advantage of MCRpy. If you want to define your own descriptors and use them for reconstruction, you need an editable install (note the dot at the end).
+This also downloads the example microstructures used below, so we recommend it in any case.
 
 ```bash
 git clone https://github.com/NEFM-TUDresden/MCRpy.git
@@ -60,102 +51,77 @@ cd MCRpy
 pip install -e .
 ```
 
+For the graphical user interface, use `pip install -e ".[GUI]"` instead.
+
+### Simple install
+
+```bash
+pip install mcrpy
+```
+
+This installs the release 0.2.0 from 2024. It does not contain the orientation features and does not allow to edit the code and add plugins.
+
 ### For HPC
-On HPC clusters, it can be challenging to pip-install a Python package and at the same time keep access to pre-compiled modules like tensorflow. If the tensorflow installation has not been compiled for the correct hardware, the MCRpy performance can be quite underwhelming. A simple solution is to 
+
+On HPC clusters, it can be challenging to pip-install a Python package and at the same time keep access to pre-compiled modules like tensorflow. If the tensorflow installation has not been compiled for the correct hardware, the MCRpy performance can be quite underwhelming. A simple solution is to
+
 1. copy the MCRpy source code into the desired workspace
 2. load the modules that satisfy the dependencies
 3. add MCRpy to the `$PYTHONPATH`
 
 ## Dependencies
 
-You need Python >= 3.7 as well as the following packages:
+MCRpy was last tested with Python 3.12 and the following packages:
 
-| package         | version |
-| ----            | ----    |
-| Numpy           | 1.20.1  |
-| Tensorflow      | 2.7.1   |
-| Matplotlib      | 3.3.4   |
-| Scipy           | 1.6.2   |
-| scikit-learn    | 0.24.1  |
-| imageio-ffmpeg  | 0.4.5   |
-| Gooey           | 1.0.8.1 |
-| pyevtk          | 1.4.1   |
+| package        | tested version | remark                                                                         |
+| -------------- | -------------- | ------------------------------------------------------------------------------ |
+| NumPy          | 2.5.2          |                                                                                |
+| TensorFlow     | 2.21.0         |                                                                                |
+| SciPy          | 1.18.1         | `LBFGSGPU` needs at least 1.12, early stopping with `LBFGSB` at least 1.11 |
+| Matplotlib     | 3.11.1         |                                                                                |
+| pyevtk         | 1.7.0          | export to paraview                                                             |
+| imageio-ffmpeg | 0.6.0          | optional, for animations                                                       |
+| Gooey          | not tested     | optional, for the graphical user interface                                     |
 
+The minimum versions in `setup.py` are those of the first release.
 For 3D visualization, you might want to install [paraview](https://www.paraview.org/).
 
 A GPU is technically not needed, but helps a lot and is practically indispensable in 3D.
-The code should in principle be platform-independent, but we are testing mainly on Debian.
+The code should in principle be platform-independent, but we are testing mainly on Linux.
 
 ## Getting started
 
 MCRpy can be used
-1. as a regular program with graphical user interface (GUI), intended for non-programmers and as an easy introduction to MCR,
-2. as a command line tool, intended for automated and large-scale application and for high-performance computers without GUI, and
-3. as a PIP-installable Python library, intended for performing advanced and custom operations in the descriptor space.
 
-### MCRpy graphical user interface
-Thanks to the great package [Gooey](https://github.com/chriskiehl/Gooey), MCRpy can be accessed by a simple GUI. This helps to get started and allows MCR to non-programmers.
+1. as a command line tool, intended for automated and large-scale application and for high-performance computers without GUI,
+2. as a PIP-installable Python library, intended for performing advanced and custom operations in the descriptor space, and
+3. as a regular program with graphical user interface (GUI), intended for non-programmers and as an easy introduction to MCR.
 
-<p align="center"><img src="images/mcrpy_gui.png" height="600" alt="MCRpy GUI"> </img></p>
+**WARNING**: MCRpy is intended as a flexible research platform, not as a stable production software. Not all parameter configurations lead to the expected results. As a starting point for choosing parameters, see the [examples](#examples)!
 
-The left-hand sind shows a list of all possible actions to perform with MCRpy, naturally starting with characterize and reconstruct. Match is a shortcut, performing characterization and immediate reconstruction from the same descriptors.
-When you choose the match action on the left, all possible options are presented in the center and can be set by the user.
+### Command line interface
 
-**WARNING**: MCRpy is intended as a flexible research platform, not as a stable production software. Not all parameter configurations lead to the expected results. As a starting point for choosing parameters, see the example gallery!
+The most efficient way to use MCRpy is probably by the command line interface, allowing for automation and HPC application. There is one command for each action:
 
-We choose the following settings:
-- descriptor_types: Correlations, Variation
-- descriptor_weights: 1, 10
-- limit_to: 8
-- use_multiphase: False
-- add_dimension: 64
-All other settings are chosen as their standard value.
+| command                | action                                                                                                  |
+| ---------------------- | ------------------------------------------------------------------------------------------------------- |
+| `mcrpy_characterize` | compute the descriptors of one or more microstructures                                                  |
+| `mcrpy_reconstruct`  | reconstruct a microstructure from descriptors                                                           |
+| `mcrpy_match`        | characterize a microstructure and reconstruct it right away                                             |
+| `mcrpy_merge`        | merge the descriptors of several 2D slices, for example of orthogonal sections, for a 3D reconstruction |
+| `mcrpy_smooth`       | smooth a microstructure                                                                                 |
+| `mcrpy_view`         | view microstructures, descriptors and convergence data, see [Viewing results](#viewing-results)          |
 
-You can view the original structure, its descriptors and the reconstruction results by the view action in the same GUI.
-The original structure is copied to the results folder and displayed directly by MCRpy:
-
-<p align="center"><img src="images/mcrpy_og_ms.png" height="300" alt="Original microstructure"> </img></p>
-
-The corresponding descriptors can be inspected from the `*_characterization.pickle` file:
-
-<p align="center"><img src="images/mcrpy_descriptors.png" height="300" alt="Descriptor visualization"> </img></p>
-
-You can see that multigrid descriptors with three layers were used and no multiphase.
-For three-point correlations, only the subset of two-point correlations are plotted for clarity.
-The variation is plotted by a bar plot (not shown here).
-You can view the plots interactively or have them saved with the `savefig` option.
-
-The reconstruction results is saved as `*_reconstructed.npy`. 
-Because it is 3D, it can not be displayed directly by MCRpy but is exported to paraview.
-This requires `savefig` to be set to `True`.
-
-<p align="center"><img src="images/mcrpy_last_frame.png" height="400" alt="Example for viewing MS"> </img></p>
-
-If you browse to the `*_convergence_data.pickle` file, you get an interactive display of the convergence data:
-
-<p align="center"><img src="images/mcrpy_convergence.png" height="400" alt="MCRpy convergence"> </img></p>
-
-In this window, you can
-- click on blue dots to display corresponding MS
-- use your mouse wheel to scroll through slices of the microstructure if it is 3D
-- press `n` to display next intermediate microstructure
-- press `p` to display previous intermediate microstructure
-- press `c` to cycle through phase indicator functions and the index of the largest indicator function at each position (max phase)
-- press `l` to change y-axis to logarithmic
-- zoom and measure with your mouse as in any interactive `Matplotlib` plot
-
-### MCRpy command line interface
-The most efficient way to use MCRpy is probably by the command line interface, allowing for automation and HPC application. The same outcome as in the GUI example can be obtained by simply typing
+`--help` lists all options of a command. For example, this reconstructs a volume of `64x64x64` voxels from a 2D slice:
 
 ```bash
-mcrpy_match --microstructure_filename example_microstructures/pymks_ms_64x64_1.npy \
+mcrpy_match --microstructure_filenames example_microstructures/pymks_ms_64x64_1.npy \
          --descriptor_types Correlations Variation --descriptor_weights 1 10 \
          --add_dimension 64 --limit_to 8
 ```
 
-Note that all settings have the same name as in the GUI.
-
 You can automate this in loops very simply to reconstruct multiple microstructures. The index `i` is passed to the `--information` argument to have it added to all filenames, so the files don't override each other.
+
 ```bash
 mcrpy_characterize --microstructure_filenames example_microstructures/pymks_ms_64x64_1.npy --limit_to 8 --descriptor_types Correlations Variation
 for i in {1..9} 
@@ -166,7 +132,8 @@ do
 done
 ```
 
-### MCRpy as a Python package
+### Python package
+
 You can import MCRpy as a regular Python package to obtain direct access to the underlying objects. In this example, we characterize two microstructure slices, interpolate between them in the descriptor space and reconstruct the interpolated values.
 
 ```python
@@ -204,104 +171,157 @@ for i, interpolated_descriptor in enumerate(d_inter):
     smoothed_ms.save(f'ms_interpolated_{i}.npy')
 ```
 
-## Examples
-The example gallery uses MCRpy on the command line for brevity, but you can do the same in the GUI or on the command line interface.
+### Graphical user interface
 
-### Quick start
-Simple 2D match using Correlations only.
+Thanks to the great package [Gooey](https://github.com/chriskiehl/Gooey), MCRpy can also be used through a simple GUI. Install it as described in [Installation](#installation) and start it with `mcrpy`.
+The actions on the left are the commands above, and the settings in the center have the same names as the command line options.
+For orientation microstructures, use the command line or Python, because the GUI has no option `--ori_repr` yet.
+
+<p align="center"><img src="images/mcrpy_gui.png" height="400" alt="MCRpy GUI"> </img></p>
+
+## Quick start
+
+Simple 2D match using two-point correlations only.
 
 ```bash
-mcrpy_match --microstructure_filename example_microstructures/pymks_ms_64x64_2.npy \
+mcrpy_match --microstructure_filenames example_microstructures/pymks_ms_64x64_2.npy \
                 --limit_to 16 --descriptor_types FFTCorrelations
 ```
 
 Or reducing `limit_to` from its default `16` to `8` and using multigrid reconstruction.
 
 ```bash
-mcrpy_match --microstructure_filename example_microstructures/pymks_ms_64x64_2.npy \
+mcrpy_match --microstructure_filenames example_microstructures/pymks_ms_64x64_2.npy \
                 --limit_to 8 --descriptor_types FFTCorrelations \
                 --use_multigrid_reconstruction
-```
-
-Do the same thing in 3D. Here, you need to include the variation to the descriptors and set the corresponding weight very high, otherwise you will get noisy results.
-
-```bash
-mcrpy_match --microstructure_filename example_microstructures/pymks_ms_64x64_1.npy \
-                --limit_to 8 --descriptor_types Correlations Variation \
-                --descriptor_weights 1 10 --add_dimension 64 \
-                --use_multigrid_reconstruction
-```
-
-Do the same thing using also with Gram matrices as descriptors. For Gram matrices, `limit_to` can not be as low as `8` because otherise the internal average-pooling of the VGG-19 would have feature maps of shape 0 or less.
-
-```bash
-mcrpy_match --microstructure_filename example_microstructures/pymks_ms_64x64_1.npy \
-                --descriptor_types Correlations Variation GramMatrices \
-                --descriptor_weights 1 2 200 --limit_to 16 \
-                --add_dimension 64 --use_multigrid_reconstruction
 ```
 
 You can also just characterize the microstructure without reconstructing it:
 
 ```bash
 mcrpy_characterize --microstructure_filenames example_microstructures/pymks_ms_64x64_2.npy \
-       --limit_to 16 --descriptor_types Correlations Variation GramMatrices
+       --limit_to 16 --descriptor_types Correlations Variation
 ```
 
 And then reconstruct later:
 
 ```bash
 mcrpy_reconstruct --descriptor_filename results/pymks_ms_64x64_2_characterization.pickle \
-                        --descriptor_types Correlations Variation GramMatrices \
-                        --descriptor_weights 1 2 200 \
-                        --extent_x 64 --extent_y 64 --extent_z 64 \
+                        --descriptor_types Correlations Variation \
+                        --extent_x 64 --extent_y 64 \
                         --limit_to 16 --use_multigrid_reconstruction
 ```
 
-You can view the original and reconstructed microstructure:
+## Viewing results
+
+By default, the results are written to the folder `results`. The file names start with the name of the original microstructure:
+
+| file                                         | content                                                         |
+| -------------------------------------------- | --------------------------------------------------------------- |
+| `pymks_ms_64x64_2.npy`                     | copy of the original microstructure                             |
+| `pymks_ms_64x64_2_characterization.pickle` | its descriptors                                                 |
+| `pymks_ms_64x64_2_reconstructed.npy`       | the reconstructed microstructure                                |
+| `pymks_ms_64x64_2_convergence_data.pickle` | loss and intermediate microstructures during the reconstruction |
+
+`mcrpy_view`, or the view action in the GUI, shows all of them:
 
 ```bash
 mcrpy_view example_microstructures/pymks_ms_64x64_2.npy
+mcrpy_view results/pymks_ms_64x64_2_characterization.pickle
 mcrpy_view results/pymks_ms_64x64_2_reconstructed.npy
-```
-
-If the microstructure is 3D, then you cannot directly view it, but you can add the savefig-keyword to export it to paraview.
-
-```bash
-mcrpy_view results/pymks_ms_64x64_2_reconstructed.npy --savefig
-```
-
-And to view the convergence data:
-
-```bash
 mcrpy_view results/pymks_ms_64x64_2_convergence_data.pickle
 ```
 
+You can view the plots interactively or have them saved with the `--savefig` option.
+These are the descriptors of the 3D example in the [command line interface](#command-line-interface):
+
+<p align="center"><img src="images/mcrpy_descriptors.png" height="300" alt="Descriptor visualization"> </img></p>
+
+You can see that multigrid descriptors with three layers were used and no multiphase.
+For three-point correlations, only the subset of two-point correlations are plotted for clarity.
+The variation is plotted by a bar plot (not shown here).
+
+A 3D microstructure can not be displayed directly by MCRpy, but `--savefig` exports it to paraview:
+
+```bash
+mcrpy_view results/pymks_ms_64x64_1_reconstructed.npy --savefig
+```
+
+<p align="center"><img src="images/mcrpy_last_frame.png" height="400" alt="Example for viewing MS"> </img></p>
+
+The convergence data is displayed interactively:
+
+<p align="center"><img src="images/mcrpy_convergence.png" height="400" alt="MCRpy convergence"> </img></p>
+
+In this window, you can
+
+| key                   | action                                                                                                               |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| click on a blue dot   | display the corresponding microstructure                                                                             |
+| `n` / `p`         | display the next / previous intermediate microstructure                                                              |
+| `b` / `e`         | display the first / last one                                                                                         |
+| `c`                 | cycle through phase indicator functions and the index of the largest indicator function at each position (max phase) |
+| `r`                 | toggle between the raw and the decoded phase view                                                                    |
+| `v` / `w`         | cycle forward / backward through the orientation views, such as inverse pole figure colors and grain boundaries      |
+| `x` / `y` / `z` | 3D: choose the axis normal to the displayed slices                                                                   |
+| mouse wheel           | 3D: scroll through the slices                                                                                        |
+| `l`                 | change the y-axis to logarithmic                                                                                     |
+| `?` button          | show these keys                                                                                                      |
+
+and zoom and measure with your mouse as in any interactive `Matplotlib` plot.
+
+## Examples
+
+The example gallery uses MCRpy on the command line for brevity, but you can do the same in the GUI or in Python.
+
+### From 2D to 3D
+
+Here, you need to include the `Variation` and give it a higher weight, otherwise you will get noisy results.
+
+```bash
+mcrpy_match --microstructure_filenames example_microstructures/pymks_ms_64x64_1.npy \
+                --limit_to 8 --descriptor_types Correlations Variation \
+                --descriptor_weights 1 10 --add_dimension 64 \
+                --use_multigrid_reconstruction
+```
+
+Do the same thing using also Gram matrices as descriptors. For Gram matrices, `limit_to` can not be as low as `8` because otherwise the internal average-pooling of the VGG-19 would have feature maps of shape 0 or less.
+
+```bash
+mcrpy_match --microstructure_filenames example_microstructures/pymks_ms_64x64_1.npy \
+                --descriptor_types Correlations Variation GramMatrices \
+                --descriptor_weights 1 2 200 --limit_to 16 \
+                --add_dimension 64 --use_multigrid_reconstruction
+```
+
+If the GPU runs out of memory, lower `--slice_batch_pixels`, the number of pixels evaluated at once (default `16384`).
+
 ### Single-phase vs multi-phase
+
 The multiphase setting is activated for the characterization by default, but deactivated for the reconstruction due to performance issues.
-It can be deactivated for the characterization by `--no_multiphase` and activated for the reconstructton by `--use_multiphase`. 
+It can be deactivated for the characterization by `--no_multiphase` and activated for the reconstruction by `--use_multiphase`.
 For structures with more than 2 phases, like the composite example given in the `example_microstructures`, it needs to be activated, otherwise you can switch it off.
 Without multiphase, MCRpy will not use an indicator function for every phase, but only for phase `1`.
-This is more memory-efficient but can sometimes be ill-conditioned. 
+This is more memory-efficient but can sometimes be ill-conditioned.
 For example, `alloy_resized_s.npy` has the grain boundaries marked as `0` and the rest as `1`, so if no multiphase is used, the reconstruction has to be carried out only based on the grains.
 The following will fail:
 
 ```bash
-mcrpy_match --microstructure_filename example_microstructures/alloy_resized_s.npy \
+mcrpy_match --microstructure_filenames example_microstructures/alloy_resized_s.npy \
                 --descriptor_types Correlations
 ```
 
 The second example, `alloy_inverted_s.npy` has phases `0` and `1` swapped and can be reconstructed easily:
 
 ```bash
-mcrpy_match --microstructure_filename example_microstructures/alloy_inverted_s.npy \
+mcrpy_match --microstructure_filenames example_microstructures/alloy_inverted_s.npy \
                 --descriptor_types Correlations
 ```
 
 So it would make sense to use multiphase to just describe both phases and be safe, right?
 
 ```bash
-mcrpy_match --microstructure_filename example_microstructures/alloy_resized_s.npy \
+mcrpy_match --microstructure_filenames example_microstructures/alloy_resized_s.npy \
                 --descriptor_types Correlations --use_multiphase
 ```
 
@@ -311,52 +331,111 @@ Generally, correlations as descriptors perform best for convex-shaped inclusions
 With other settings, the convergence might fail.
 The Gram matrices are a more robust descriptor to include here.
 
-### Orientation
-Unlike typical Voronoi-based reconstruction frameworks, in MCRpy each pixel or voxel can hold a distinct crystallographic orientation. There is no explicit representation of grains. Instead, they should emerge in the process. Please note that although the implementation is shared, it is in a basic stage and further research is required to increase the efficiency.
+### Descriptors
 
-Different orientation representations (Euler, Rodrigues, Quaternion, ...) and a system for supporting lattice symmetries are available. Cubic symmetry is implemented as an example. It is recommended to use unnormalized quaternions as a representation and to use orientation descriptors based on symmetrized hyperspherical harmonics.
+As shown in [this paper](https://www.sciencedirect.com/science/article/abs/pii/S1359645422000520) in Figure 8, there seems to be no single best descriptor for all microstructures, but the optimal choice depends on the microstructure. For example, correlations perform very well for most example microstructures, but not for the copolymer. In this case, Gram matrices are better.
 
 ```bash
-mcrpy_match --microstructure_filename example_microstructures/ebsd_128x128_Cubic_UnnormalizedQuaternion.npy \
-                --descriptor_types OrientationVariationMoments OrientationThreePointVariogram --limit_to 4 \
-                --ori_repr UnnormalizedQuaternion --symmetry cubic
+mcrpy_match --microstructure_filenames example_microstructures/copolymer_resized_s.npy \
+                --descriptor_types GramMatrices
 ```
 
+<p align="center"><img src="images/mcrpy_copolymer.png" height="400" alt="Copolymer example"> </img></p>
+
+All available descriptors are listed in [Descriptors, optimizers and losses](#descriptors-optimizers-and-losses).
+
+### Descriptor weights
+
+The `--descriptor_weights` set the importance of each descriptor in the loss function. The default is `1` for each descriptor.
+MCRpy divides each weight by the norm of the desired descriptor, so that all descriptors start on a similar scale, whatever their size. For example, `--descriptor_types Correlations Variation --descriptor_weights 1 10` makes the relative error of the `Variation` count ten times as much as that of the `Correlations`.
+
+**Note**: The weights are normalized since December 2026. Before, they multiplied the descriptors directly. To convert old weights, multiply each by the norm of its descriptor. For example, `1 100` for `Correlations Variation` with `--limit_to 8` corresponds to about `1 10` now.
+
+In 3D, it is important that the `Variation` has a sufficiently high weight.
+Also, it is important to know that descriptors are computed and prescribed on each slice separately.
+For example, **in 2D**, if you do `--descriptor_types Correlations VolumeFractions --descriptor_weights 1 100`, i.e. weight the `VolumeFractions` 100 times higher than the `Correlations`, this does the same as `--descriptor_types Correlations --descriptor_weights 1`, since the information of the `VolumeFractions` is already included in the `Correlations`.
+However, **in 3D** this changes a lot for gradient-based reconstruction, because it effectively penalizes variations of the `VolumeFractions` over slices. Every slice has to match the desired `VolumeFractions` **exactly**, whereas the `Correlations` matter little.
+For gradient-based reconstruction, this usually means that every single pixel has the desired volume fraction and there is no structure. For the `SimulatedAnnealing` optimizer (Yeong-Torquato-Algorithm), it doesn't matter, since the `VolumeFractions` are fulfilled anyway.
+
 ### Multigrid
+
 There are two settings, `use_multigrid_descriptor` and `use_multigrid_reconstruction`:
-- `use_multigrid_descriptor` refers to a reduced descriptor accuracy for long-range information, similar to a feature pyramid, and is described in [this paper](https://www.sciencedirect.com/science/article/abs/pii/S0927025621001804). It applies to characterization and reconstruction.
-- `use_multigrid_reconstruction` applies to reconstruction only and requires multigrid descriptors. Here, MCRpy first reconstructs downsampled versions of the structure (recursively). The recursion depth is limited by `2 * limit_to`. For example, for a `128x128` structure and `limit_to = 16`, MCRpy first reconstructs `32x32`, then `64x64` and finally `128x128`, always using the coarse solution as initialization. The advantage is that `max_iter` can be reduced. Also, it is especially important in 3D and for high-resolution structures to "get started".
+
+- `use_multigrid_descriptor` refers to a reduced descriptor accuracy for long-range information, similar to a feature pyramid, and is described in [this paper](https://www.sciencedirect.com/science/article/abs/pii/S0927025621001804). It applies to characterization and reconstruction and is switched on by default (`--no_multigrid_descriptor` switches it off).
+- `use_multigrid_reconstruction` applies to reconstruction only and requires multigrid descriptors. Here, MCRpy first reconstructs downsampled versions of the structure (recursively). The coarsest level has at least `2 * limit_to` pixels per side. For example, for a `128x128` structure and `limit_to = 16`, MCRpy first reconstructs `32x32`, then `64x64` and finally `128x128`, always using the coarse solution as initialization. The advantage is that `max_iter` can be reduced. Also, it is especially important in 3D and for high-resolution structures to "get started".
 
 The convergence curve below comes from the following command:
 
 ```bash
-mcrpy_match --microstructure_filename example_microstructures/alloy_inverted_s.npy \
+mcrpy_match --microstructure_filenames example_microstructures/alloy_inverted_s.npy \
                 --descriptor_types Correlations \
                 --use_multigrid_reconstruction
 ```
 
 <p align="center"><img src="images/mcrpy_mg.png" height="400" alt="MCRpy convergence"> </img></p>
 
-### Descriptors
-As shown in [this paper](https://www.sciencedirect.com/science/article/abs/pii/S1359645422000520) in Figure 8, there seems to be no single best descriptor for all microstructures, but the optimal choice depends on the microstructure. For example, correlations perform very well for most example microstructures, but not for te copolymer. In this case, Gram matrices are better.
+These options change the multigrid reconstruction:
+
+- `--max_iter_per_level` sets `max_iter` for each level, from coarse to fine, for example `--max_iter_per_level 1000 500 200`.
+- `--start_level` skips the coarser levels, for example to continue from an `--initial_microstructure_file`. Level `0` is the finest.
+- `--minimal_resolution` replaces `limit_to` in the size of the coarsest level. Coarser levels of the descriptors are then not used.
+- `--upsampling nearest` copies the pixels to the next level instead of interpolating linearly, so that no new phase values or orientations are created at the boundaries.
+- `--stop_window` ends each level once the loss stagnates: once the best loss has improved by less than `--stop_rtol` (default `0.01`) of its value over the last `stop_window` evaluations.
+
+## Orientation microstructures
+
+Unlike typical Voronoi-based reconstruction frameworks, in MCRpy each pixel or voxel can hold a distinct crystallographic orientation. There is no explicit representation of grains. Instead, they should emerge in the process. Please note that although the implementation is shared, it is in a basic stage and further research is required to increase the efficiency.
+
+Different orientation representations (Euler, Rodrigues, Quaternion, ...) and a system for supporting lattice symmetries are available. Cubic symmetry is implemented as an example. It is recommended to use unnormalized quaternions as a representation and to use orientation descriptors based on symmetrized hyperspherical harmonics.
 
 ```bash
-mcrpy_match --microstructure_filename example_microstructures/copolymer_resized_s.npy \
-                --descriptor_types GramMatrices
+mcrpy_match --microstructure_filenames example_microstructures/ebsd_128x128_Cubic_UnnormalizedQuaternion.npy \
+                --descriptor_types OrientationVariationMoments OrientationThreePointVariogram --limit_to 4 \
+                --ori_repr UnnormalizedQuaternion --symmetry cubic
 ```
 
-<p align="center"><img src="images/mcrpy_copolymer.png" height="400" alt="Copolymer example"> </img></p>
+## Descriptors, optimizers and losses
 
-### Descriptor weights
-The `--descriptor_weights` set the weight for each descriptor in the loss function. The default is `1` for each descriptor. MCRpy divides each weight by the norm of the desired descriptor, so that the weights only set the importance of the descriptors.
-In 3D, it is important that the `Variation` has a sufficiently high weight.
-Also, it is important to know that descriptors are computed and prescribed on each slice separately.
-For example, **in 2D**, if you do `--descriptor_types Correlations VolumeFractions --descriptor_weights 1 100`, i.e. weight the `VolumeFractions` 100 times higher than the `Correlations`, this does the same as `--descriptor_types Correlations --descriptor_weights 1`, since the information of the `VolumeFractions` is already included in the `Correlations`.
-However, **in 3D** this changes a lot for gradient-based reconstruction, because it effectively penalizes variations of the `VolumeFractions` over slices. Every slice has to match the desired `VolumeFractions` **exactly**, whereas the `VolumeFractions` matter little.
-For gradient-based reconstruction, this usually means that every single pixel has the desired volume fraction and there is no structure. For the `SimulatedAnnealing` optimizer (Yeong-Torquato-Algorithm), it doesn't matter, since the `VolumeFractions` are fulfilled anyway.
+Descriptors, optimizers and losses are plugins, chosen by name with `--descriptor_types`, `--optimizer_type` and `--loss_type`. The docstring of each plugin gives details and references.
+
+**Phase descriptors**
+
+| descriptors                                                                  | describe                                                                                      |
+| ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `Correlations`, `TwoPointCorrelations`, `FFTCorrelations`              | three- or two-point auto-correlations of the phases                                           |
+| `CrossCorrelations`, `FFTCrossCorrelations`                              | three- or two-point cross-correlations between the phases                                     |
+| `FFTAutocovariance`                                                        | autocovariance                                                                                |
+| `LineCorrelations`                                                         | `Correlations` only along the axes                                                          |
+| `LinealPath`, `LinealPathApproximation`, `LineLinealPathApproximation` | lineal path function, its differentiable approximation, the approximation only along the axes |
+| `SurfaceCorrelations`                                                      | two-point correlations of the phase boundaries                                                |
+| `Variogram`                                                                | three-point variogram                                                                         |
+| `GramMatrices`, `MultiPhaseGramMatrices`                                 | Gram matrices of the feature maps of the VGG-19 network                                       |
+| `VolumeFractions`                                                          | volume fractions                                                                              |
+| `Variation`, `SPB`, `DPB`, `TPB`                                     | phase boundary densities: variation, single-, dual- and triple-phase boundaries               |
+| `FFTCorrelations3D`, `VolumeFractions3D`, `DPB3D`, `TPB3D`           | computed on the whole 3D volume instead of on its slices                                      |
+| `Percolation3D`, `Tort3D`                                                | percolation and tortuosity in 3D                                                              |
+
+`LinealPath`, `Percolation3D` and `Tort3D` are not differentiable, so they cannot be used with gradient-based optimizers.
+
+**Orientation descriptors**: `ODFExpansion`, `OrientationTwoPointCorrelations`, `OrientationCorrelations`, `OrientationFFTCorrelations`, `OrientationFFTCrossCorrelations`, `OrientationTwoPointVariogram`, `OrientationThreePointVariogram`, `OrientationVariationMoments` and `OrientationDisorientationDistribution`, see [Orientation microstructures](#orientation-microstructures). Orientation descriptors cannot be combined with phase descriptors.
+
+**Optimizers**
+
+| optimizer                                                                        |                                                                                        |
+| -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `LBFGSB`                                                                       | L-BFGS-B from SciPy (default)                                                          |
+| `LBFGSGPU`                                                                     | L-BFGS-B with all vectors on the GPU, faster for large problems                        |
+| `TNC`                                                                          | truncated Newton method from SciPy                                                     |
+| `Adam`, `Adadelta`, `Adagrad`, `Adamax`, `Nadam`, `RMSprop`, `SGD` | optimizers from TensorFlow, with the step size `--learning_rate`                     |
+| `SimulatedAnnealing`                                                           | Yeong-Torquato algorithm: swaps pixels and needs no gradient, for phases only          |
+| `YTPost`                                                                       | `SimulatedAnnealing` that only swaps pixels at phase boundaries, for post-processing |
+
+**Losses**: `MSE` (default), `SSE`, `RMS`, `L1` and `L2`.
 
 ## Extending MCRpy by plugins
-Besides normal code contribution by merge request - which is always welcome - you can extend MCRpy very simply by writing plugins for microstructure descriptors, optimizers and loss function. The currently available descriptors, optimizers and losses are also plugins, so you can read this code to see how it's done. As a simple example, here is the descriptor plugin for the volume fraction:
+
+Besides normal code contribution by merge request - which is always welcome - you can extend MCRpy very simply by writing plugins for microstructure descriptors, optimizers and loss functions. The currently available descriptors, optimizers and losses are also plugins, so you can read this code to see how it's done. As a simple example, here is the descriptor plugin for the volume fraction:
+
 ```python
 import tensorflow as tf
 from mcrpy.src import descriptor_factory
@@ -377,19 +456,22 @@ def register() -> None:
     descriptor_factory.register("VolumeFractions", VolumeFractions)
 ```
 
-For visualization, the standard behavior is that a bar plot is made for low-dimensional descriptors and a heatmap is made for high-dimensional descriptors. You can change this by overriding `Descriptor.visualize_subplot`in your plugin. See `descriptors/Correlations.py` for an example.
+For visualization, the standard behavior is that a bar plot is made for low-dimensional descriptors and a heatmap is made for high-dimensional descriptors. You can change this by overriding `Descriptor.visualize_subplot` in your plugin. See `descriptors/Correlations.py` for an example.
 
 ## Related Projects
 
 ### DRAGen
+
 <p align="center"><img src="images/Drache.png" height="100" alt="DRAGen dragon"> </img></p>
 
 For fast RVE generation in the context of metallic materials, we recommend [DRAGen](https://github.com/ibf-RWTH/DRAGen/tree/master) (Discrete RVE Automation and Generation). DRAGen is based on a cellular automaton-like growth of grains from seed points which are placed using a random sequential addition algorithm. Furthermore, meshes can be generated and exported to simulation input files.
 
 ### DAMASK
+
 <p align="center"><img src="images/DAMASK_banner.png" height="100" alt="DAMASK banner"> </img></p>
 
 For simulating the reconstructed 3D microstructures, we recommend [DAMASK](https://damask.mpie.de/index.html) (Düsseldorf Advanced Materials Simulation Kit). Its highly efficient Fourier solvers circumvent the need for meshing the microstructure. You can directly export a reconstructed microstructure from its Numpy file to DAMASK using the following code:
+
 ```python
 import numpy as np
 import damask
@@ -405,23 +487,26 @@ def to_damask(filename: str):
 For this, you need to have the [DAMASK Python package](https://damask.mpie.de/installation/pypi.html) installed, ideally in a separate virtual environment.
 
 ## Information
+
 This code has been written by [Paul Seibert](https://www.researchgate.net/profile/Paul-Seibert) and [Alexander Rassloff](https://www.researchgate.net/profile/Alexander-Rassloff) in the lab of [Markus Kaestner](https://www.researchgate.net/profile/Markus-Kaestner) at the [institute of solid mechanics](https://tu-dresden.de/ing/maschinenwesen/ifkm/nefm), TU Dresden, Germany.
 
 The work was partially funded by the DFG with the grants KA 3309/17-1 and KA 3309/18-1.
 
 The following papers describe this work in different ways:
+
 * Central idea and the differentiable extension of n-point correlations: [Seibert et al., Reconstructing random heterogeneous media through differentiable optimization, COMMAT, 2021](https://www.sciencedirect.com/science/article/abs/pii/S0927025621001804)
 * Extension to 3D: [Seibert et al., Descriptor-based reconstruction of three-dimensional microstructures through gradient-based optimization, Acta Materialia, 2022](https://www.sciencedirect.com/science/article/abs/pii/S1359645422000520)
 * MCRpy as a library: [Seibert et al., Microstructure Characterization and Reconstruction in Python: MCRpy, IMMJ, 2022](https://link.springer.com/article/10.1007/s40192-022-00273-4)
 * Validation of MCRpy and introduction of post-processing: [Seibert et al., Two-stage 2D-to-3D reconstruction of realistic microstructures: Implementation and numerical validation by effective properties, CMAME, 2023](https://www.sciencedirect.com/science/article/abs/pii/S0045782523002220)
 
-All works are also available on as pre-print on ArXiv
+All works are also available as pre-prints on arXiv.
 
 Please cite at least one of these sources if you use MCRpy in your work.
 
 ## Image credits
+
 Some images are taken from [our publications](https://link.springer.com/article/10.1007/s40192-022-00273-4).
 
 ## License
-MCRpy is published under the [Apache 2.0 license](http://www.apache.org/licenses/LICENSE-2.0).
 
+MCRpy is published under the [Apache 2.0 license](http://www.apache.org/licenses/LICENSE-2.0).
