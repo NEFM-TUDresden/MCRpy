@@ -77,13 +77,13 @@ MCRpy was last tested with Python 3.12 and the following packages:
 | -------------- | -------------- | ------------------------------------------------------------------------------ |
 | NumPy          | 2.5.2          |                                                                                |
 | TensorFlow     | 2.21.0         |                                                                                |
-| SciPy          | 1.18.1         | `LBFGSGPU` needs at least 1.12, early stopping with `LBFGSB` at least 1.11 |
+| SciPy          | 1.18.1         | at least 1.12, for `LBFGSGPU`                                                  |
 | Matplotlib     | 3.11.1         |                                                                                |
 | pyevtk         | 1.7.0          | export to paraview                                                             |
 | imageio-ffmpeg | 0.6.0          | optional, for animations                                                       |
 | Gooey          | not tested     | optional, for the graphical user interface                                     |
 
-The minimum versions in `setup.py` are those of the first release.
+Apart from SciPy, the minimum versions in `setup.py` are those of the first release.
 For 3D visualization, you might want to install [paraview](https://www.paraview.org/).
 
 A GPU is technically not needed, but helps a lot and is practically indispensable in 3D.
