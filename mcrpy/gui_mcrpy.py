@@ -284,7 +284,7 @@ def call_main():
         "--descriptor_weights",
         nargs="+",
         type=float,
-        help="Descriptor weights (list)",
+        help="Descriptor weights (list), normalized by the norm of each desired descriptor. Default: 1 each.",
         default=None,
         gooey_options=GOOEY_OPTIONS,
     )
@@ -510,7 +510,7 @@ def call_main():
         "--descriptor_weights",
         nargs="+",
         type=float,
-        help="Descriptor weights (list)",
+        help="Descriptor weights (list), normalized by the norm of each desired descriptor. Default: 1 each.",
         default=None,
         gooey_options=GOOEY_OPTIONS,
     )

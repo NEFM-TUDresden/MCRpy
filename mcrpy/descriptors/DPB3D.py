@@ -32,7 +32,6 @@ class DPB3D(MultiPhaseDescriptor3D):
     """Dual-Phase boundary density in 3D, normalized so it is a proper descriptor"""
 
     is_differentiable = True
-    default_weight = 100.0
 
     @staticmethod
     def make_multiphase_descriptor(n_phases: int = None, **kwargs) -> callable:

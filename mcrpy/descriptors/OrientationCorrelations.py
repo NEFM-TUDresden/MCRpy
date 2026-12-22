@@ -30,7 +30,6 @@ from mcrpy.descriptors.OrientationDescriptor import OrientationDescriptor
 
 class OrientationCorrelations(OrientationDescriptor):
     is_differentiable = True
-    default_weight = 10.0
     required_orientation_representation = None  # none means SHSH
     orientation_representation_dimension: int = 9  # !!!!!!!!!!!!!!! TODO
 

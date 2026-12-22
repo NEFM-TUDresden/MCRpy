@@ -210,7 +210,13 @@ def cli_main():
         default=["Correlations"],
         choices=descriptor_choices,
     )
-    parser.add_argument("--descriptor_weights", nargs="+", type=float, help="Descriptor weights (list)", default=None)
+    parser.add_argument(
+        "--descriptor_weights",
+        nargs="+",
+        type=float,
+        help="Descriptor weights (list), normalized by the norm of each desired descriptor. Default: 1 each.",
+        default=None,
+    )
     parser.add_argument(
         "--optimizer_type", type=str, help="Optimizer type defined in optimizer plugins.", default="LBFGSB"
     )

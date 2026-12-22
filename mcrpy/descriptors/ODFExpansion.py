@@ -32,7 +32,6 @@ class ODFExpansion(OrientationDescriptor):
     """Orientation distribution function by spatial average of each term of SHSH series expansion"""
 
     is_differentiable = True
-    default_weight = 1000.0
 
     @staticmethod
     def make_orientation_descriptor(n_shsh_terms: int = None, **kwargs) -> callable:

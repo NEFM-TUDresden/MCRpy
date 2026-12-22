@@ -38,7 +38,6 @@ class OrientationDisorientationDistribution(OrientationDescriptor):
     boundary has no meaning. The comparison is relative: (current - desired) / (desired + disorientation_floor)."""
 
     is_differentiable = True
-    default_weight = 1.0
     required_orientation_representation = UnnormalizedQuaternion
     directions = ((1, 0), (0, 1), (1, 1), (1, -1))
 

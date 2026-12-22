@@ -36,7 +36,6 @@ class Descriptor(ABC):
     """Abstract base class for all descriptor plugins """
 
     is_differentiable = True
-    default_weight = 1.0
 
     @classmethod
     def make_singlegrid_descriptor(cls, desired_shape_2d=None, desired_shape_extended=None, limit_to=8, **kwargs):

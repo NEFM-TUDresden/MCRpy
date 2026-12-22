@@ -187,12 +187,9 @@ class DMCR:
         if jit_compile and not self.jit_compile:
             logging.warning("jit_compile is ignored: it needs orientations and a gradient-based, non-greedy optimizer")
 
-        # use default descriptor weights if no descriptor weights are given
+        # relative weights, see _normalized_weights
         if descriptor_weights is None:
-            descriptor_weights = [
-                descriptor_factory.descriptor_classes[descriptor_type].default_weight
-                for descriptor_type in descriptor_types
-            ]
+            descriptor_weights = [1.0] * len(descriptor_types)
         if len(descriptor_types) != len(descriptor_weights):
             raise ValueError("descriptor_types and descriptor_weights do not have the same length!")
         self.descriptor_weights = descriptor_weights
@@ -535,11 +532,25 @@ class DMCR:
                 )
             self.opt.set_volume_fractions(self.volume_fractions)
 
+    def _normalized_weights(self):
+        """descriptor_weights divided by the norm of each desired descriptor, so that they only set the importance."""
+        weights = []
+        for descriptor_type, weight, desired_value in zip(
+            self.descriptor_types, self.descriptor_weights, self.desired_descriptor
+        ):
+            directions = desired_value if self.anisotropic else [desired_value]  # anisotropic: one value per direction
+            norm = np.mean([np.linalg.norm(d) for d in directions])
+            if norm == 0:
+                raise ValueError(f"The desired {descriptor_type} is zero, so its weight cannot be normalized")
+            weights.append(weight / norm)
+        return weights
+
     def _create_loss(self, mg_levels, mg_level):
+        weights = self._normalized_weights()
         loss_kwargs = {
             "descriptor_list": self.descriptors,
             "desired_descriptor_list": self.desired_descriptor,
-            "descriptor_weights": self.descriptor_weights,
+            "descriptor_weights": weights,
             "descriptor_comparisons": self.descriptor_comparisons,
             "tvd": self.tvd,
             "anisotropic": self.anisotropic,
@@ -559,8 +570,8 @@ class DMCR:
 
         # the same loss with only one descriptor each, for component_data. With MSE and SSE, they add up to the loss
         self.descriptor_losses = []
-        for i in range(len(self.descriptor_weights) if self.component_data_steps is not None else 0):
-            loss_kwargs["descriptor_weights"] = [w if j == i else 0.0 for j, w in enumerate(self.descriptor_weights)]
+        for i in range(len(weights) if self.component_data_steps is not None else 0):
+            loss_kwargs["descriptor_weights"] = [w if j == i else 0.0 for j, w in enumerate(weights)]
             self.descriptor_losses.append(
                 loss_factory.create(self.loss_type, non_cubic_3d=self.non_cubic_3d, arguments=loss_kwargs)
             )

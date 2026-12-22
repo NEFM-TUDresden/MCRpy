@@ -31,7 +31,6 @@ class OrientationTwoPointVariogram(OrientationDescriptor):
     S(0) - S(r) of the auto-correlations in OrientationTwoPointCorrelations, to which it adds no information."""
 
     is_differentiable = True
-    default_weight = 1.0
     required_orientation_representation = None  # none means SHSH
 
     @classmethod

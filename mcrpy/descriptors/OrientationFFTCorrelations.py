@@ -30,7 +30,6 @@ class OrientationFFTCorrelations(OrientationDescriptor):
     """2-point auto-correlation of each dimension of orientation field calculated by FFT"""
 
     is_differentiable = True
-    default_weight = 10.0
     required_orientation_representation = None  # none means SHSH
     orientation_representation_dimension: int = 9
 

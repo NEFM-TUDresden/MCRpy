@@ -31,7 +31,6 @@ class SPB(PhaseDescriptor):
     """Single-phase boundary, like variation but following naming and calculation of DPB and TPB """
 
     is_differentiable = True
-    default_weight = 100.0
 
     @staticmethod
     def make_singlephase_descriptor(**kwargs) -> callable:

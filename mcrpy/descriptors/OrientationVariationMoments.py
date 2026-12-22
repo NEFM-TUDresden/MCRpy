@@ -39,7 +39,6 @@ class OrientationVariationMoments(OrientationDescriptor):
     relative, so that all moments have the same scale."""
 
     is_differentiable = True
-    default_weight = 1.0
     required_orientation_representation = None  # none means SHSH
 
     @classmethod

@@ -30,7 +30,6 @@ class OrientationFFTCrossCorrelations(OrientationDescriptor):
     """2-point cross-correlation of all dimensions of orientation field calculated by FFT"""
 
     is_differentiable = True
-    default_weight = 10.0
     required_orientation_representation = None  # none means SHSH
 
     @classmethod

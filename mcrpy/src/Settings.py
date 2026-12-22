@@ -80,7 +80,7 @@ class OptimizerSettings:
 @dataclass
 class LossSettings:
     loss_type: str = "MSE"
-    descriptor_weights: List[float] = None
+    descriptor_weights: List[float] = None  # normalized by the norm of each desired descriptor, None: 1 each
     oor_multiplier: float = 1000.0
     phase_sum_multiplier: float = 1000.0
 

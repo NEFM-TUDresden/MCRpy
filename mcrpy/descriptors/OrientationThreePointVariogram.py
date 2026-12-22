@@ -32,7 +32,6 @@ class OrientationThreePointVariogram(OrientationDescriptor):
     The opposite lags are left out, so the pairs (r1, -r2), with x between the two other pixels, are not included."""
 
     is_differentiable = True
-    default_weight = 10.0
     required_orientation_representation = None  # none means SHSH
 
     @classmethod

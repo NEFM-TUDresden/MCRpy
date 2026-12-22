@@ -255,7 +255,13 @@ def cli_main():
         default=["Correlations"],
         choices=descriptor_choices,
     )
-    parser.add_argument("--descriptor_weights", nargs="+", type=float, help="Descriptor weights (list)", default=None)
+    parser.add_argument(
+        "--descriptor_weights",
+        nargs="+",
+        type=float,
+        help="Descriptor weights (list), normalized by the norm of each desired descriptor. Default: 1 each.",
+        default=None,
+    )
     parser.add_argument("--extent_x", type=int, help="Extent in x-direction in pixels.", default=64)
     parser.add_argument("--extent_y", type=int, help="Extent in y-direction in pixels.", default=64)
     parser.add_argument("--extent_z", type=int, help="Extent in z-direction in pixels.", default=1)

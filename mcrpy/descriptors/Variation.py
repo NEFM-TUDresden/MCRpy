@@ -31,7 +31,6 @@ class Variation(PhaseDescriptor):
     """Normalized variation, interpretable as phase boundary density, see Seibert et al, Acta Materialia, 2021 """
 
     is_differentiable = True
-    default_weight = 100.0
 
     @staticmethod
     def make_singlephase_descriptor(**kwargs) -> callable:

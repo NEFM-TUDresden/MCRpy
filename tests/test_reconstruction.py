@@ -1,4 +1,5 @@
-"""Whole reconstructions: fundamental zone, seed, multigrid levels, the stored convergence data and early stopping."""
+"""Whole reconstructions: fundamental zone, seed, multigrid levels, the stored convergence data and early stopping.
+Also the normalized descriptor weights."""
 
 import logging
 import tempfile
@@ -196,6 +197,25 @@ class TestEarlyStopping(unittest.TestCase):
         with mock.patch.object(logging, "warning") as warning:  # mcrpy replaces the handlers of the root logger
             reconstruct(PHASES, ["Correlations"], max_iter=10, optimizer_type="TNC", stop_window=5)
         warning.assert_any_call("TNC cannot stop early, it runs max_iter evaluations")
+
+
+class TestDescriptorWeights(unittest.TestCase):
+    def test_default(self):
+        self.assertEqual(DMCR(descriptor_types=["Correlations", "Variation"]).descriptor_weights, [1.0, 1.0])
+
+    def test_normalized(self):
+        """Divided by the norm of each desired descriptor, by the mean norm of the directions if anisotropic."""
+        dmcr = DMCR(descriptor_types=["Correlations", "Variation"], descriptor_weights=[2.0, 3.0])
+        dmcr.assign_desired_descriptor([np.full((1, 1, 4), 0.5), np.array([[[3.0, 4.0]]])])
+        np.testing.assert_allclose(dmcr._normalized_weights(), [2.0, 3.0 / 5.0])
+        dmcr.assign_desired_descriptor([(np.ones(4), np.ones(16)), (np.ones(1), np.ones(9))])
+        np.testing.assert_allclose(dmcr._normalized_weights(), [2.0 / 3.0, 3.0 / 2.0])
+
+    def test_zero(self):
+        dmcr = DMCR(descriptor_types=["Correlations", "Variation"])
+        dmcr.assign_desired_descriptor([np.ones(4), np.zeros(2)])
+        with self.assertRaisesRegex(ValueError, "Variation is zero"):
+            dmcr._normalized_weights()
 
 
 if __name__ == "__main__":

@@ -32,7 +32,6 @@ class OrientationTwoPointCorrelations(OrientationDescriptor):
     the coefficients of the ODF."""
 
     is_differentiable = True
-    default_weight = 1.0
     required_orientation_representation = None  # none means SHSH
 
     @classmethod
