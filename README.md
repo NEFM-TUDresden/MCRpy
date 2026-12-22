@@ -384,15 +384,96 @@ These options change the multigrid reconstruction:
 
 ## Orientation microstructures
 
-Unlike typical Voronoi-based reconstruction frameworks, in MCRpy each pixel or voxel can hold a distinct crystallographic orientation. There is no explicit representation of grains. Instead, they should emerge in the process. Please note that although the implementation is shared, it is in a basic stage and further research is required to increase the efficiency.
+Unlike typical Voronoi-based reconstruction frameworks, in MCRpy each pixel or voxel can hold a distinct crystallographic orientation. There is no explicit representation of grains. Instead, they should emerge in the process.
 
-Different orientation representations (Euler, Rodrigues, Quaternion, ...) and a system for supporting lattice symmetries are available. Cubic symmetry is implemented as an example. It is recommended to use unnormalized quaternions as a representation and to use orientation descriptors based on symmetrized hyperspherical harmonics.
+Different orientation representations (`Euler`, `Rodrigues`, `Quaternion`, `UnnormalizedQuaternion`, ...) and cubic, hexagonal and tetragonal symmetry are available. It is recommended to use unnormalized quaternions as a representation and orientation descriptors based on symmetrized hyperspherical harmonics (SHSH). For hexagonal and tetragonal symmetry, add `--n_shsh_terms 14` or `--n_shsh_terms 23`, so that the SHSH reach degree 8 like the default for cubic. The method is described in [Safi et al., Acta Materialia](#information).
+
+### Reconstructing an EBSD map
+
+The example is a part of an EBSD map of a cold-rolled and annealed Al-Mn alloy. This command characterizes the map and reconstructs a new map with the same statistics:
 
 ```bash
-mcrpy_match --microstructure_filenames example_microstructures/ebsd_128x128_Cubic_UnnormalizedQuaternion.npy \
-                --descriptor_types OrientationVariationMoments OrientationThreePointVariogram --limit_to 4 \
-                --ori_repr UnnormalizedQuaternion --symmetry cubic
+mcrpy_match --microstructure_filenames example_microstructures/ebsd_almn_128x128_Cubic_UnnormalizedQuaternion.npy \
+                --ori_repr UnnormalizedQuaternion --symmetry cubic --limit_to 16 \
+                --descriptor_types OrientationTwoPointCorrelations OrientationThreePointVariogram \
+                    OrientationVariationMoments OrientationDisorientationDistribution \
+                --optimizer_type LBFGSGPU --jit_compile --use_multigrid_reconstruction \
+                --max_iter 2000 --seed 0
 ```
+
+It takes about 5 minutes on an NVIDIA H100 GPU. On a CPU with 16 cores, expect about 40 minutes, and start with `--max_iter 200`.
+
+<p align="center"><img src="images/mcrpy_orientation.png" height="300" alt="EBSD map and reconstruction"> </img></p>
+
+To view the result, pass the orientation representation and the symmetry. The colors are those of the inverse pole figure along `z`.
+
+```bash
+mcrpy_view results/ebsd_almn_128x128_Cubic_UnnormalizedQuaternion_reconstructed.npy \
+                --ori_repr UnnormalizedQuaternion --symmetry cubic
+mcrpy_view results/ebsd_almn_128x128_Cubic_UnnormalizedQuaternion_convergence_data.pickle
+```
+
+In the convergence window, `v` and `w` cycle through the orientation views, such as inverse pole figure colors and grain boundaries, see [Viewing results](#viewing-results). For 3D results, add `--savefig` to the first command to export them to paraview.
+
+### Using your own EBSD data
+
+Save the map as a numpy array of shape `(rows, columns, 4)` with one quaternion per pixel:
+
+- The scalar part comes first, and the quaternions rotate from the crystal to the sample frame. This is the convention of MTEX, so `a, b, c, d` can be exported directly.
+- Clean the map and fill all pixels that are not indexed. MCRpy replaces `NaN` by `0`, which is not a valid orientation.
+- The map is treated as periodic.
+- In Python, load it with `mcrpy.Microstructure.from_npy(filename, ori_repr='UnnormalizedQuaternion', symmetry='cubic')`, because `mcrpy.load` assumes Rodrigues vectors.
+
+### Orientation descriptors
+
+The example uses these four descriptors, which complement each other. The symbols are those of the paper.
+
+| descriptor                                | symbol | describes                                                          |
+| ----------------------------------------- | ------ | ------------------------------------------------------------------ |
+| `OrientationTwoPointCorrelations`       | S      | texture and spatial correlations of the orientations               |
+| `OrientationThreePointVariogram`        | γ₃   | grain shape, from differences between three points                 |
+| `OrientationVariationMoments`           | V_p    | sharp boundaries versus gradual changes between neighboring pixels |
+| `OrientationDisorientationDistribution` | P      | disorientation angles between nearby pixels                        |
+
+`OrientationVariationMoments` generalizes the phase descriptor `Variation`: a phase indicator only jumps between `0` and `1`, whereas the SHSH change by any amount between neighboring pixels, so that their higher moments tell boundaries from gradual changes.
+Further descriptors are
+
+- `ODFExpansion`: the texture only, as the mean of each SHSH,
+- `OrientationTwoPointVariogram`: the two-point variogram of the SHSH, by default the madogram,
+- `OrientationCorrelations`: three-point correlations of the SHSH, like the phase descriptor `Correlations`,
+- `OrientationFFTCorrelations` and `OrientationFFTCrossCorrelations`: two-point auto- and cross-correlations of the SHSH, computed by FFT.
+
+Orientation descriptors cannot be combined with phase descriptors.
+
+### Weights of the orientation descriptors
+
+The values of the descriptors differ by orders of magnitude, but MCRpy normalizes the weights by the size of each descriptor, see [Descriptor weights](#descriptor-weights). The default `1` for each descriptor is therefore a good starting point.
+If the grain shape is not reproduced well, increase the weight of the `OrientationThreePointVariogram`, for example with `--descriptor_weights 1 2 1 1` in the example above. If the texture deviates, decrease it.
+
+### Orientations from 2D to 3D
+
+If all sections of the material look alike, one map is sufficient: Add `--add_dimension 128 --no_raw_data` to the first example. The added dimension must equal the size of the map. Otherwise, use three orthogonal sections, which are characterized separately and then merged:
+
+```python
+import mcrpy
+
+common = dict(
+    descriptor_types=['OrientationTwoPointCorrelations', 'OrientationThreePointVariogram',
+        'OrientationVariationMoments', 'OrientationDisorientationDistribution'],
+    ori_repr='UnnormalizedQuaternion', symmetry='cubic', limit_to=8)
+
+# sections normal to x, y and z with the array axes (y, z), (x, z) and (x, y)
+sections = [mcrpy.Microstructure.from_npy(f, ori_repr='UnnormalizedQuaternion', symmetry='cubic')
+    for f in ('section_x.npy', 'section_y.npy', 'section_z.npy')]
+characterizations = [mcrpy.characterize(s, mcrpy.CharacterizationSettings(**common)) for s in sections]
+
+settings = mcrpy.ReconstructionSettings(**common, optimizer_type='LBFGSGPU', jit_compile=True,
+    use_multigrid_reconstruction=True, max_iter=2000, keep_raw_data=False)
+convergence_data, volume = mcrpy.reconstruct(mcrpy.merge(characterizations), (128, 128, 128), settings=settings)
+volume.save('volume.npy')
+```
+
+The order of the sections and of their axes matters, and the quaternions of all sections must refer to the same sample frame. A GPU is indispensable here: on an NVIDIA H100, a volume of `128x128x128` voxels takes about two hours and 3 GB of GPU memory with `limit_to=8`, and about three and a half hours and 4 GB with `limit_to=16`.
 
 ## Descriptors, optimizers and losses
 
@@ -489,6 +570,7 @@ For this, you need to have the [DAMASK Python package](https://damask.mpie.de/in
 ## Information
 
 This code has been written by [Paul Seibert](https://www.researchgate.net/profile/Paul-Seibert) and [Alexander Rassloff](https://www.researchgate.net/profile/Alexander-Rassloff) in the lab of [Markus Kaestner](https://www.researchgate.net/profile/Markus-Kaestner) at the [institute of solid mechanics](https://tu-dresden.de/ing/maschinenwesen/ifkm/nefm), TU Dresden, Germany.
+The orientation features were added by [Paul Seibert](https://www.researchgate.net/profile/Paul-Seibert) and [Ali R. Safi](https://www.researchgate.net/profile/Ali-Safi-3) (Helmholtz-Zentrum Hereon, Germany).
 
 The work was partially funded by the DFG with the grants KA 3309/17-1 and KA 3309/18-1.
 
@@ -498,6 +580,7 @@ The following papers describe this work in different ways:
 * Extension to 3D: [Seibert et al., Descriptor-based reconstruction of three-dimensional microstructures through gradient-based optimization, Acta Materialia, 2022](https://www.sciencedirect.com/science/article/abs/pii/S1359645422000520)
 * MCRpy as a library: [Seibert et al., Microstructure Characterization and Reconstruction in Python: MCRpy, IMMJ, 2022](https://link.springer.com/article/10.1007/s40192-022-00273-4)
 * Validation of MCRpy and introduction of post-processing: [Seibert et al., Two-stage 2D-to-3D reconstruction of realistic microstructures: Implementation and numerical validation by effective properties, CMAME, 2023](https://www.sciencedirect.com/science/article/abs/pii/S0045782523002220)
+* Orientation microstructures: [Safi et al., Generative reconstruction of 2D and 3D polycrystalline microstructures using symmetrized hyperspherical harmonics, Acta Materialia, 2026](https://doi.org/10.1016/j.actamat.2026.123004)
 
 All works are also available as pre-prints on arXiv.
 
