@@ -8,7 +8,7 @@ def readme():
 
 setup(
     name="mcrpy",
-    version="0.2.0",
+    version="0.3.0",
     description="Microstructure characterization and reconstruction in Python",
     url="https://github.com/NEFM-TUDresden/MCRpy",
     author="NEFM-TUDresden",
